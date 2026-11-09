@@ -1,0 +1,8 @@
+# Verrou d'environnement — versions exactes mesurées sur la machine de campagne.
+# Généré manuellement à partir de pip freeze sur la machine courante ;
+# à REGENERER au moment de la campagne finale sur la machine de référence.
+
+numpy==2.4.6
+scipy==1.17.1
+pandas==3.0.6
+matplotlib==3.11.2

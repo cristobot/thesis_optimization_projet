@@ -1,0 +1,39 @@
+{
+  "_comment": "CONFIGURATION FINALE — placeholder. À figer (copie validée de default.json + choix d'avancement de l'équipe) AVANT la campagne finale, puis TAG git campaign-v1. Ne plus modifier après ce tag.",
+  "schema_version": "4.0",
+  "time_limit_s": 60,
+  "seeds": [0, 1, 2, 3, 4],
+  "methods": ["greedy", "lns"],
+  "instances": {
+    "sizes": ["small", "medium", "large"],
+    "filter": null
+  },
+  "threads": {
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PYTHONHASHSEED": "0"
+  },
+  "objective": {
+    "normalization": "reference_greedy",
+    "normalization_floor": 1,
+    "weights": {
+      "teacher_presence_days": 0.3,
+      "teacher_idle_slots": 0.3,
+      "teacher_load_range": 0.2,
+      "supervisor_group_breaks": 0.1,
+      "distinct_jury_pairs": 0.1
+    },
+    "tie_break_order": [
+      "teacher_presence_days",
+      "teacher_idle_slots",
+      "teacher_load_range",
+      "supervisor_group_breaks",
+      "distinct_jury_pairs"
+    ]
+  },
+  "frozen": false,
+  "frozen_at": null,
+  "frozen_by": null,
+  "campaign_host": null
+}

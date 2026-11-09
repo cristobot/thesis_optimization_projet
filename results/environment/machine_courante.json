@@ -1,0 +1,27 @@
+{
+  "hostname": "Kaminari-Jan",
+  "os": "Windows-10-10.0.26300-SP0",
+  "cpu": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
+  "logical_cores": 12,
+  "physical_cores": 10,
+  "ram_gb": 0.0,
+  "python": "3.11.8",
+  "packages": {
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "pandas": "3.0.6",
+    "matplotlib": "3.11.2",
+    "ortools": null
+  },
+  "thread_env": {
+    "OMP_NUM_THREADS": null,
+    "MKL_NUM_THREADS": null,
+    "OPENBLAS_NUM_THREADS": null,
+    "NUMEXPR_NUM_THREADS": null,
+    "PYTHONHASHSEED": null
+  },
+  "git_commit": "HEAD",
+  "repo_root": "C:\\Users\\Dell\\Downloads\\L3\\Techniques de résolution de problèmes d'optimisation\\Projet_jurys_etudiants\\Projet_jurys_etudiants\\thesis_optimization_projet",
+  "captured_by": "scripts/capture_env.py",
+  "captured_at": "2026-11-09T18:45:32+00:00"
+}

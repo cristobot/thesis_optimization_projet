@@ -1,0 +1,14 @@
+# Dépendances du projet — Planification automatique de soutenances
+#
+# validator.py (fourni) : bibliothèque standard seule, AUCUNE dépendance.
+# Ce fichier ne liste que nos outils de recherche et d'analyse.
+
+# Recherche (LNS / recuit) — structures numériques
+numpy==2.4.6
+
+# Analyse des résultats (scripts/analyze.py, J5)
+pandas==3.0.6
+matplotlib==3.11.2
+
+# Option — méthode exacte, seulement si le « go/no-go » CP-SAT est retenu :
+# ortools==9.x   # à ajouter AVEC version figée + entrée dans la notice de reproduction

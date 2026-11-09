@@ -1,0 +1,16 @@
+# EOL par défaut : textes du projet normalisés en LF dans le dépôt.
+* text=auto
+
+# Fichiers FOURNIS : aucune conversion jamais — le SHA-256 du manifeste
+# (data/manifest.json) doit rester valable bit à bit, même après checkout.
+data/** -text
+examples/** -text
+instance.schema.json -text
+solution.schema.json -text
+validator.py -text
+schema_contract.md -text
+README.md -text
+Sujet_etudiant_jurys_et_soutenances.pdf -text
+Sujet_etudiant_jurys_et_soutenances.docx -text
+templates/** -text
+tests/test_validator.py -text

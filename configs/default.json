@@ -1,0 +1,46 @@
+{
+  "_comment": "Paramètres par défaut du projet. Les poids sont validés pour la première ébauche ; ils seront figés dans configs/final.json avant la campagne finale. Champs réservés à P1/P4 : ne pas renommer sans retouche côté src/objective.py.",
+  "schema_version": "4.0",
+  "time_limit_s": 60,
+  "seeds": [0, 1, 2, 3, 4],
+  "methods": ["greedy", "lns"],
+  "instances": {
+    "sizes": ["small", "medium", "large"],
+    "filter": null
+  },
+  "threads": {
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PYTHONHASHSEED": "0"
+  },
+  "objective": {
+    "normalization": "reference_greedy",
+    "normalization_floor": 1,
+    "weights": {
+      "teacher_presence_days": 0.3,
+      "teacher_idle_slots": 0.3,
+      "teacher_load_range": 0.2,
+      "supervisor_group_breaks": 0.1,
+      "distinct_jury_pairs": 0.1
+    },
+    "tie_break_order": [
+      "teacher_presence_days",
+      "teacher_idle_slots",
+      "teacher_load_range",
+      "supervisor_group_breaks",
+      "distinct_jury_pairs"
+    ]
+  },
+  "greedy": {
+    "order": "most_constrained_first",
+    "schedule_phase_first": "final",
+    "max_backtracks_per_student": 3
+  },
+  "lns": {
+    "destroy_fraction": [0.05, 0.1, 0.15],
+    "acceptance": "simulated_annealing",
+    "initial_temperature": 1.0,
+    "cooling_rate": 0.95
+  }
+}
