@@ -65,16 +65,22 @@ def _processor_name() -> str | None:
 
 
 def _ram_gb() -> float | None:
-    try:  # RAM installée réellement (Windows) : nombre de kilooctets totaux
+    try:
+        # API Windows n°1 : RAM physiquement installée, retournée en KILO-OCTETS
+        # (MSDN). Ex. : 16 Go => 16 777 216 ; diviser par 1024**2 pour obtenir
+        # des Go. Erreur historique (bug #1 du projet) : diviser par 1024**3
+        # comme si la valeur était en octets, d'où ram_gb = 0.0.
         kilo = ctypes.c_ulonglong(0)
         ok = ctypes.windll.kernel32.GetPhysicallyInstalledSystemMemory(
             ctypes.byref(kilo)
         )
         if ok and kilo.value:
-            return round(kilo.value / 1024 / 1024 / 1024, 1)
+            gb = kilo.value / 1024 / 1024  # Ko -> Go
+            if 0.5 <= gb <= 4096:  # garde-fou : une config PC plausible
+                return round(gb, 1)
     except Exception:
         pass
-    try:  # Fallback mémoire totale (Windows) via GlobalMemoryStatusEx
+    try:  # Fallback : GlobalMemoryStatusEx, ullTotalPhys en OCTETS (RAM utilisable)
         class _StatusEx(ctypes.Structure):
             _fields_ = [("dwLength", ctypes.c_ulong),
                         ("dwMemoryLoad", ctypes.c_ulong),
@@ -89,7 +95,9 @@ def _ram_gb() -> float | None:
         status = _StatusEx()
         status.dwLength = ctypes.sizeof(_StatusEx)
         if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
-            return round(status.ullTotalPhys / 1024 / 1024 / 1024, 1)
+            gb = status.ullTotalPhys / 1024 / 1024 / 1024  # octets -> Go
+            if 0.5 <= gb <= 4096:
+                return round(gb, 1)
     except Exception:
         pass
     return None  # donnée indisponible -> null dans le JSON (jamais 0)

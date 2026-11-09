@@ -4,7 +4,7 @@
   "cpu": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
   "logical_cores": 12,
   "physical_cores": 10,
-  "ram_gb": 0.0,
+  "ram_gb": 16.0,
   "python": "3.11.8",
   "packages": {
     "numpy": "2.4.6",
@@ -20,8 +20,8 @@
     "NUMEXPR_NUM_THREADS": null,
     "PYTHONHASHSEED": null
   },
-  "git_commit": "HEAD",
+  "git_commit": "4e3fb1dfee8c6049148c031a65bce516d12738b8",
   "repo_root": "C:\\Users\\Dell\\Downloads\\L3\\Techniques de résolution de problèmes d'optimisation\\Projet_jurys_etudiants\\Projet_jurys_etudiants\\thesis_optimization_projet",
   "captured_by": "scripts/capture_env.py",
-  "captured_at": "2026-11-09T18:45:32+00:00"
+  "captured_at": "2026-11-09T18:48:23+00:00"
 }
