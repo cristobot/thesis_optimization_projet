@@ -59,6 +59,30 @@ registre chronologique, sans suppression (on retire rien, on complète).
   modules des autres rôles sans mandat explicite ; avancement étape par étape,
   chaque étape validée avant la suivante.
 
+## 2026-11-10 — P1 (J.-M. Ahouandjinou)
+
+- **DÉCISION (équipe)** : le **PC de référence pour la campagne = Kaminari-Jan**,
+  le poste de P1 (Intel i7 12ᵉ gén. Model 154, 10 cœurs physiques / 12
+  logiques, 16,0 Go RAM, Windows 10.0.26300, Python 3.11.8). Preuves :
+  `results/environment/machine_courante.json` et
+  `results/environment/benchmark_Kaminari-Jan.csv`. **Conséquences** : tous les
+  runs FINAUX se font sur cette machine uniquement ; les autres PC deviennent
+  des postes de développement (runs étiquetés « exploratoire », exclus des
+  comparaisons), conformément au protocole §3 ; push GitHub effectué sur
+  `origin/main` (cristobot/thesis_optimization_projet).
+- **LIVRAISON (P1, mandat explicite)** : `scripts/benchmark_pc.py` implémenté
+  et validé — charge fixe identique partout (NumPy graine 42 + charge solveur
+  sur `data/small_01.json`), threads BLAS à 1 avant import, 3 répétitions →
+  médiane, sortie CSV dans `results/environment/`. Un échec du solveur reste
+  **visible** : `seconds` vide, motif en `note` (aucune mesure mensongère).
+- **Rappel d'état (pour le J2 de demain)** : glouton P3 toujours bloquant
+  (3–5/30 valides en tests) — reprise P3 en attente ; propositions P2/P4 en
+  révision ; la charge NumPy actuelle (≈ 0,02 s) peut être durcie (option
+  `--repeats`, taille matricelle) si les PC seraient trop proches pour départager.
+- **À TRANCHER (prochaine petite décision, P1 propose)** : remplir
+  `"campaign_host": "Kaminari-Jan"` dans `configs/final.json` au moment du
+  gel de config (tag `campaign-v1`), pas avant.
+
 ## (prochaine entrée à dater)
 
 -
