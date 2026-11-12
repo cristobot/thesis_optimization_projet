@@ -24,3 +24,6 @@ desktop.ini
 # archivés séparément, on garde le dossier via .gitkeep)
 results/logs/*
 !results/logs/.gitkeep
+
+# Cache Matplotlib local
+results/figures/.mpl_cache/
