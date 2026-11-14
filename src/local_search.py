@@ -549,6 +549,10 @@ def solve_lns_with_stats(
             "LNS: la solution initiale est invalide : "
             + "; ".join(initial_report["errors"][:5])
         )
+    # Temps écoulé jusqu'à la PREMIÈRE solution valide (construction initiale
+    # + validation). Consommé par l'instrumentation de P5 (runs.csv) :
+    # build_seconds = initial_seconds, first_feasible_seconds = initial_seconds.
+    initial_seconds = time.perf_counter() - started
 
     reference = compute_metrics(instance, initial_solution["sessions"])
     current_state = State.from_solution(model, initial_solution)
@@ -658,6 +662,7 @@ def solve_lns_with_stats(
         "improved": improved,
         "stop_reason": stop_reason,
         "elapsed_seconds": round(elapsed, 6),
+        "initial_seconds": round(initial_seconds, 6),
         "initial_metrics": dict(reference),
         "best_metrics_internal": dict(best_metrics),
         "best_metrics_oracle": dict(best_report["metrics"]),

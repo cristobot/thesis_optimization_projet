@@ -33,7 +33,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from src.io import load_instance, save_json  # noqa: E402
-from src.solve import solve  # noqa: E402
+from src.solve import solve_with_stats  # noqa: E402
 from validator import validate_solution  # noqa: E402
 
 RUNS_CSV_PATH = REPO_ROOT / "results" / "runs.csv"
@@ -143,8 +143,9 @@ def run_one(
     error_detail = ""
 
     t_start = time.perf_counter()
+    stats: dict = {}
     try:
-        solution = solve(instance, method, seed, time_limit_s, config)
+        solution, stats = solve_with_stats(instance, method, seed, time_limit_s, config)
         total_seconds = time.perf_counter() - t_start
     except TimeoutError as e:
         total_seconds = time.perf_counter() - t_start
@@ -167,14 +168,22 @@ def run_one(
 
     build_seconds = total_seconds
     search_seconds = 0.0
-    first_feasible_seconds = total_seconds if stop_status == "ok" else ""
+    first_feasible_seconds = ""
 
     if method == "greedy":
         build_seconds = total_seconds
         search_seconds = 0.0
     elif method == "lns":
-        # Pour LNS, la recherche prend la majeure partie du temps total
-        search_seconds = total_seconds
+        # LNS : construction = solution initiale (glouton) jusqu'à sa
+        # validation ; recherche = le reste du budget. Si les statistiques
+        # sont absentes (ancienne version de local_search), on retombe sur
+        # l'ancienne convention (recherche = total).
+        initial_seconds = stats.get("initial_seconds")
+        if initial_seconds:
+            build_seconds = float(initial_seconds)
+            search_seconds = max(0.0, total_seconds - build_seconds)
+        else:
+            search_seconds = total_seconds
 
     # Validation si une solution a été produite
     val_full_path.parent.mkdir(parents=True, exist_ok=True)
@@ -185,6 +194,10 @@ def run_one(
             valid = True
             stop_status = "ok"
             metrics = report.get("metrics")
+            # Première solution valide : à la fin de la construction pour le
+            # glouton ; dès la solution initiale pour la LNS (elle est
+            # validée avant toute itération).
+            first_feasible_seconds = build_seconds if method == "lns" else total_seconds
             sol_full_path.parent.mkdir(parents=True, exist_ok=True)
             save_json(solution, sol_full_path)
         else:
@@ -230,7 +243,7 @@ def run_one(
     cmd = command_str or f"run_one.py --instance {inst_path.name} --method {method} --seed {seed}"
     manifest_row = {
         "run_id": run_id,
-        "machine": socket.gethostname(),
+        "machine": (config or {}).get("campaign_host") or socket.gethostname(),
         "git_commit": _git_commit(),
         "config_hash": _config_hash(config),
         "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -270,9 +283,14 @@ def run_campaign(
     if manifest_path.exists():
         with open(manifest_path, "r", encoding="utf-8") as f:
             mdata = json.load(f)
-            # mdata contient des entrées avec {"instance_id": "...", "filename": "..."}
+            # Manifeste v4 : clé "file" contenant "data/<nom>.json".
+            # On la gère en plus de "filename" pour ne pas dépendre de la
+            # coïncidence instance_id == nom de fichier.
             for entry in mdata.get("instances", []):
-                fname = entry.get("filename") or f"{entry['instance_id']}.json"
+                fname = entry.get("filename")
+                if not fname:
+                    raw = entry.get("file")
+                    fname = Path(raw).name if raw else f"{entry['instance_id']}.json"
                 ipath = data_dir / fname
                 if ipath.exists():
                     instance_paths.append(ipath)

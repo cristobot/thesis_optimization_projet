@@ -18,17 +18,28 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 from src.io import load_instance  # noqa: E402
 from src.greedy import solve_greedy  # noqa: E402
-from src.local_search import solve_lns  # noqa: E402
+from src.local_search import solve_lns_with_stats  # noqa: E402
 from validator import load_json  # noqa: E402  (parseur strict, réutilisé pour configs)
+
+
+def solve_with_stats(
+    instance: dict, method: str, seed: int, time_limit_s: float, config: dict
+) -> tuple[dict, dict]:
+    """Dispatch de méthode — retourne (solution, statistiques).
+
+    Les statistiques (dict) sont vides pour le glouton et détaillées pour la
+    LNS (itérations, acceptations, temps de construction initiale, etc.).
+    """
+    if method == "greedy":
+        return solve_greedy(instance, config), {}
+    if method == "lns":
+        return solve_lns_with_stats(instance, seed, time_limit_s, config)
+    raise ValueError(f"Méthode inconnue : {method!r} (greedy | lns)")
 
 
 def solve(instance: dict, method: str, seed: int, time_limit_s: float, config: dict) -> dict:
     """Dispatch de méthode — la porte d'entrée des solveurs."""
-    if method == "greedy":
-        return solve_greedy(instance, config)
-    if method == "lns":
-        return solve_lns(instance, seed, time_limit_s, config)
-    raise ValueError(f"Méthode inconnue : {method!r} (greedy | lns)")
+    return solve_with_stats(instance, method, seed, time_limit_s, config)[0]
 
 
 def main(argv=None) -> int:
