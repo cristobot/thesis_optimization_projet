@@ -8,11 +8,17 @@ Principe (aucune règle liée à un identifiant ou une instance précise) :
 2. ordre de traitement « plus contraint d'abord » : (nb de couples possibles,
    rareté du domaine via nb pairs domaines, taille des disponibilités,
    identifiant) — ordre figé et documenté, indépendant du chargement ;
-3. placement au plus tôt compatible : jours dans l'ordre de la période,
+3. choix du couple : on essaie d'abord les couples dont les deux enseignants
+   sont les moins chargés relativement à leur capacité finale
+   (Σ charge_jour / (plafond × nb_jours_finaux), départage lexicographique).
+   Cela évite de saturer les enseignants déjà très sollicités et laisse les
+   couples coûteux en dernier recours ; l'ordre est indépendant des métiers ;
+4. placement au plus tôt compatible : jours dans l'ordre de la période,
    créneaux croissants, salles du moins chargée au plus chargée (finale) ;
    la phase placée en premier est pilotée par configs (schedule_phase_first) ;
-4. repli limité : on essaie au plus max_backtracks_per_student couples
-   différents pour un étudiant ; au-delà, échec explicite (RuntimeError)
+5. repli limité : on essaie au plus max_backtracks_per_student couples
+   différents pour un étudiant (avec un plancher de robustesse
+   MIN_REPAIR_ATTEMPTS) ; au-delà, échec explicite (RuntimeError)
    — jamais de sortie invalide.
 
 Sortie : dict conforme au schéma v4 (instance_id + sessions, 7 champs)s,
@@ -51,16 +57,28 @@ def precompute_jury_options(model) -> dict[str, list[tuple[str, str]]]:
     return options
 
 
-def _pair_order(model, sid: str, pairs: list[tuple[str, str]]) -> list[tuple[str, str]]:
-    """Ordre d'essai des couples pour un étudiant : du plus rare au plus flexible.
+MIN_REPAIR_ATTEMPTS = 50
 
-    Score = somme des disponibilités (président + examinateur) ; les couples
-    rares d'abord laissent les enseignants très disponibles pour la suite —
-    heuristique d'équilibre classique, déterministe.
+
+def _pair_order(state: State, model, pairs: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Ordre d'essai des couples pour un étudiant : charge finale croissante.
+
+    Score = Σ sur (président, examinateur) de
+    « séances finales déjà placées / (plafond journalier × nb jours finaux) ».
+    Les couples les moins chargés passent en premier, ce qui répartit la
+    pression sur les enseignants et évite de saturer les plus sollicités.
+    Départage lexicographique, donc entièrement déterministe.
     """
-    def score(pair):
-        pres, exam = pair
-        return (len(model.teacher_available[pres]) + len(model.teacher_available[exam]), pair)
+    final_days = model.final_defence_days
+    days_count = max(1, len(final_days))
+
+    def score(pair: tuple[str, str]) -> tuple[float, tuple[str, str]]:
+        ratio = 0.0
+        for tid in pair:
+            load = sum(state.resource_day_count("teacher", tid, day) for day in final_days)
+            capacity = max(1, model.teacher_cap[tid] * days_count)
+            ratio += load / capacity
+        return (ratio, pair)
 
     return sorted(pairs, key=score)
 
@@ -92,7 +110,7 @@ def place_student(
     student_id: str,
     pair_list: list[tuple[str, str]],
     phase_first: str = "predefence",
-    max_backtracks: int = 3,
+    max_backtracks: int = MIN_REPAIR_ATTEMPTS,
 ) -> list[dict] | None:
     """Placer UN étudiant (pré + finale si éligible) ; état intact si échec.
 
@@ -110,7 +128,7 @@ def place_student(
 
     attempts = 0
     for pres, exam in pair_list:
-        if attempts and attempts > max_backtracks:
+        if attempts >= max_backtracks:
             break
         placed: list[dict] = []
         ok = True
@@ -169,10 +187,11 @@ def solve_greedy(instance: dict, config: dict) -> dict:
     options = precompute_jury_options(model)
     gcfg = (config or {}).get("greedy", {})
     phase_first = gcfg.get("schedule_phase_first", "predefence")
-    max_backtracks = int(gcfg.get("max_backtracks_per_student", 3))
+    configured = int(gcfg.get("max_backtracks_per_student", MIN_REPAIR_ATTEMPTS))
+    max_backtracks = max(MIN_REPAIR_ATTEMPTS, configured)
 
     for sid in repair_order(model):
-        ordered_pairs = _pair_order(model, sid, options[sid])
+        ordered_pairs = _pair_order(state, model, options[sid])
         placed = place_student(state, model, sid, ordered_pairs,
                                phase_first=phase_first,
                                max_backtracks=max_backtracks)
