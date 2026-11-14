@@ -83,6 +83,75 @@ registre chronologique, sans suppression (on retire rien, on complète).
   `"campaign_host": "Kaminari-Jan"` dans `configs/final.json` au moment du
   gel de config (tag `campaign-v1`), pas avant.
 
+## 2026-11-14 — P1 (J.-M. Ahouandjinou)
+
+- **PHASE 1 VALIDÉE (livraison P2 fusionnée)** : pack intact (30/30 SHA-256
+  vs manifeste, `validator.py` jamais touché depuis `baseline`), oracle démo
+  OK (6/6/5/2/2), suite 139 tests verte après 1 fix d'intégration
+  (`src/objective.py` : `METRIC_ORDER` → `METRIC_NAMES` suite au remaniement
+  de P2, commit `7942590`).
+- **PHASE 2 VALIDÉE (livraison P3 fusionnée)** : branche `Jaurès` (`0f2cc61`)
+  verte isolément (97 tests, 30/30 instances valides à l'oracle, max 0,71 s)
+  **mais incompatible avec l'API refondue par P2** (22 erreurs, 0/30 au
+  merge brut). **Leçon consignée : branche verte ≠ merge vert** — toute
+  livraison est re-testée après fusion. Adaptation P1 (`greedy.py` + tests
+  portés sur la nouvelle API `Model`/`State`, algorithme inchangé), verdict
+  final : 148 tests, 30/30 valides. Repris par P3 pour relecture.
+- **BASELINE EXPORTÉE** : 30 solutions glouton + 30 rapports d'oracle dans
+  `results/solutions|validations/greedy/` + CSV de mesures étiqueté
+  `exploratoire` dans `results/logs/` (en-tête exact du gabarit §4) ; mesuré
+  sur Kaminari-Jan (PC de référence). Total 6,2 s pour les 30 (référence
+  quasi gratuite ; la nuit de calcul ira à la LNS).
+- **VISUALISEUR** : l'outil en ligne du chargé (ratheil.info/outils/
+  soutenances) existe mais est resté au **schéma 3.0** (il refuse les
+  fichiers 4.0 : `schema_version` attendu « 3.0 », champ salle `capacity`
+  obligatoire, absent du pack v4). Question à envoyer au chargé ; plan B
+  maintenu : plannings commentés en tableaux. L'outil reste utile
+  (observation 100 % locale, mêmes 5 métriques, sa mini-démo = notre
+  référence 6/6/5/2/2).
+- **LIVRAISON P4 (Fèmi) fusionnée sur `main` (`7141609`)** : `local_search.py`
+  (LNS destroy/repair + recuit, 5 voisinages, budget 60 s mural, graines
+  0–4, meilleure solution valide conservée), retouches au glouton (replis
+  randomisés — **inertes sur les 30 instances** : métriques vérifiées
+  identiques 30/30 à la baseline exportée), retouches `objective.py`,
+  `configs/final.json` créé en placeholder, doc d'implémentation 325 lignes.
+  Tests 175 verts. Pré-campagne 10 s/graine : gains massifs (small_01 :
+  attente 28→0, ruptures 10→3). **Point de vigilance pour l'analyse** :
+  sur large_01, `teacher_presence_days` a augmenté (246→252) malgré son
+  poids fort — à examiner dans les résultats de campagne (normalisation
+  reference_greedy : gains relatifs dominants).
+- **LIVRAISON P5 (Nick) évaluée puis fusionnée (`e1dedcb`)** :
+  `src/experiment.py` (runs instrumentés : budget après chargement, graines,
+  stop_status ok/timeout/error/invalid/no_solution, échecs jamais retirés,
+  reprise idempotente, `runs.csv` à l'en-tête exact du gabarit),
+  `scripts/run_one|run_campaign|validate_all|analyze.py`,
+  `validate_all` croise oracle ↔ `src.metrics` (convergence P2/validateur),
+  notice + brouillons rapport/slides. Conflit `.gitignore` résolu (les deux
+  ajouts conservés). 176 tests verts. Ses tests utilisent des dossiers
+  temporaires : `results/runs.csv` officiel reste vierge.
+- **MANDAT D'INTÉGRATION P1 (documenté, retouches minimales aux modules
+  P4/P5, commit `1a12f10`)** : `src/solve.py` (P1) : `solve_with_stats()`
+  sans casser l'interface ; `local_search.py` (Fèmi) : stat
+  `initial_seconds` (temps jusqu'à la 1ʳᵉ solution valide) ;
+  `experiment.py` (Nick) : `first_feasible_seconds` = construction initiale
+  pour la LNS (plus le total), décomposition réelle build/search,
+  machine = `campaign_host` de la config sinon `gethostname()`, clé
+  `file` du manifeste v4 gérée (plus de dépendance à
+  instance_id == nom de fichier).
+- **STRATÉGIE MULTI-OBJECTIF CONFIRMÉE avant gel** : somme pondérée
+  normalisée (0.30/0.30/0.20/0.10/0.10, normalisation reference_greedy)
+  + **départage lexicographique uniquement** (présence → attente → écart →
+  ruptures → binômes). Il ne s'agit PAS d'une optimisation lexicographique
+  pure : justification au rapport (§83 du sujet) = gradient continu pour la
+  recherche locale, plateaux impossibles, arbitrage des égalités explicite.
+- **GEL DE LA CONFIGURATION (`configs/final.json`)** : copie conforme de
+  `default.json` (vérifiée clé par clé), parsée par `validator.load_json`
+  (strict) : `campaign_host: "Kaminari-Jan"`, `frozen: true`,
+  `frozen_at: 2026-11-14T22:44:24+01:00`, `frozen_by: P1`. Budget 60 s,
+  graines 0–4, méthodes greedy+lns. Tag `campaign-v1` posé sur ce commit ;
+  la campagne officielle est lancée manuellement par P1 juste après
+  (reprise idempotente en cas d'interruption).
+
 ## (prochaine entrée à dater)
 
 -

@@ -1,5 +1,5 @@
 {
-  "_comment": "CONFIGURATION FINALE — placeholder. À figer (copie validée de default.json + choix d'avancement de l'équipe) AVANT la campagne finale, puis TAG git campaign-v1. Ne plus modifier après ce tag.",
+  "_comment": "CONFIGURATION FINALE — GELÉE le 2026-11-14 (campagne officielle sur Kaminari-Jan, PC de référence du journal du 10/11). Copie validée de default.json (poids 0.30/0.30/0.20/0.10/0.10 + départage lexicographique). Ne plus modifier après le tag campaign-v1.",
   "schema_version": "4.0",
   "time_limit_s": 60,
   "seeds": [0, 1, 2, 3, 4],
@@ -57,8 +57,8 @@
       "swap": 0.05
     }
   },
-  "frozen": false,
-  "frozen_at": null,
-  "frozen_by": null,
-  "campaign_host": null
+  "frozen": true,
+  "frozen_at": "2026-11-14T22:44:24+01:00",
+  "frozen_by": "Jean-Marie Ahouandjinou (P1)",
+  "campaign_host": "Kaminari-Jan"
 }
