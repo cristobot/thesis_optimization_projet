@@ -24,7 +24,7 @@ référence ». Sensibilité aux poids : configs/tuning.json.
 """
 from __future__ import annotations
 
-from src.metrics import METRIC_ORDER
+from src.metrics import METRIC_NAMES as METRIC_ORDER
 
 DEFAULT_WEIGHTS = {
     "teacher_presence_days": 0.30,

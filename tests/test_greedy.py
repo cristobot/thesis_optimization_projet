@@ -103,14 +103,15 @@ class GreedyTests(unittest.TestCase):
         options = precompute_jury_options(model)
         for sid in model.student_ids:
             pairs = options[sid]
+            st = model.students[sid]
             self.assertEqual(len(pairs), len(set(pairs)))
             for pres, exam in pairs:
-                self.assertIn("president", model.teacher_role[pres])
-                self.assertIn("examiner", model.teacher_role[exam])
-                self.assertIn(model.domain_of(sid), model.teacher_domains[exam])
+                self.assertTrue(model.teachers[pres].can_preside)
+                self.assertTrue(model.teachers[exam].can_examine)
+                self.assertIn(st.domain, model.teachers[exam].domains)
                 self.assertNotEqual(pres, exam)
-                if sid in model.final_students:
-                    self.assertNotIn(model.supervisor_of(sid), (pres, exam))
+                if st.eligible_final:
+                    self.assertNotIn(st.supervisor, (pres, exam))
 
     def test_no_admissible_pair_raises_without_output(self):
         from src.greedy import solve_greedy
