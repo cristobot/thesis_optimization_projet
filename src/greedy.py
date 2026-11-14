@@ -8,11 +8,17 @@ Principe (aucune règle liée à un identifiant ou une instance précise) :
 2. ordre de traitement « plus contraint d'abord » : (nb de couples possibles,
    rareté du domaine via nb pairs domaines, taille des disponibilités,
    identifiant) — ordre figé et documenté, indépendant du chargement ;
-3. placement au plus tôt compatible : jours dans l'ordre de la période,
+3. choix du couple : on essaie d'abord les couples dont les deux enseignants
+   sont les moins chargés relativement à leur capacité finale
+   (Σ charge_jour / (plafond × nb_jours_finaux), départage lexicographique).
+   Cela évite de saturer les enseignants déjà très sollicités et laisse les
+   couples coûteux en dernier recours ; l'ordre est indépendant des métiers ;
+4. placement au plus tôt compatible : jours dans l'ordre de la période,
    créneaux croissants, salles du moins chargée au plus chargée (finale) ;
    la phase placée en premier est pilotée par configs (schedule_phase_first) ;
-4. repli limité : on essaie au plus max_backtracks_per_student couples
-   différents pour un étudiant ; au-delà, échec explicite (RuntimeError)
+5. repli limité : on essaie au plus max_backtracks_per_student couples
+   différents pour un étudiant (avec un plancher de robustesse
+   MIN_REPAIR_ATTEMPTS) ; au-delà, échec explicite (RuntimeError)
    — jamais de sortie invalide.
 
 Sortie : dict conforme au schéma v4 (instance_id + sessions, 7 champs)s,
@@ -23,44 +29,47 @@ sont RÉUTILISÉS par la LNS de P4 (réparation gloutonne) : pas de copie.
 """
 from __future__ import annotations
 
-from src.feasibility import State, can_place, place, unplace
+from src.feasibility import SCHEMA_VERSION, State, can_place, place, unplace
 from src.model import build_model
 
 
 def precompute_jury_options(model) -> dict[str, list[tuple[str, str]]]:
     """Couples (président, examinateur) admissibles par étudiant, ordre figé.
 
-    L'ordre interne de chaque liste est lexicographique (déterministe) ;
-    les méthodes peuvent ensuite le réordonner (glouton : flexibilité).
+    La liste est tirée de model.jury_candidates (précalcul immuable de P2) :
+    habilitations, domaine de l'examinateur, distinctivité et exclusion de
+    l'encadrant en finale y sont déjà appliqués. L'ordre interne est
+    lexicographique (déterministe) ; les méthodes peuvent ensuite le
+    réordonner (glouton : flexibilité).
     """
     options: dict[str, list[tuple[str, str]]] = {}
-    final_set = set(model.final_students)
     for sid in model.student_ids:
-        domain = model.domain_of(sid)
-        supervisor = model.supervisor_of(sid)
-        eligible_final = sid in final_set
-        pairs: list[tuple[str, str]] = []
-        for pres in model.eligible_presidents:
-            for exam in model.examiners_of_domain[domain]:
-                if pres == exam:
-                    continue
-                if eligible_final and (pres == supervisor or exam == supervisor):
-                    continue
-                pairs.append((pres, exam))
-        options[sid] = sorted(pairs)
+        options[sid] = list(model.jury_candidates(sid))
     return options
 
 
-def _pair_order(model, sid: str, pairs: list[tuple[str, str]]) -> list[tuple[str, str]]:
-    """Ordre d'essai des couples pour un étudiant : du plus rare au plus flexible.
+MIN_REPAIR_ATTEMPTS = 50
 
-    Score = somme des disponibilités (président + examinateur) ; les couples
-    rares d'abord laissent les enseignants très disponibles pour la suite —
-    heuristique d'équilibre classique, déterministe.
+
+def _pair_order(state: State, model, pairs: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Ordre d'essai des couples pour un étudiant : charge finale croissante.
+
+    Score = Σ sur (président, examinateur) de
+    « séances finales déjà placées / (plafond journalier × nb jours finaux) ».
+    Les couples les moins chargés passent en premier, ce qui répartit la
+    pression sur les enseignants et évite de saturer les plus sollicités.
+    Départage lexicographique, donc entièrement déterministe.
     """
-    def score(pair):
-        pres, exam = pair
-        return (len(model.teacher_available[pres]) + len(model.teacher_available[exam]), pair)
+    final_days = sorted(model.final_days)
+    days_count = max(1, len(final_days))
+
+    def score(pair: tuple[str, str]) -> tuple[float, tuple[str, str]]:
+        ratio = 0.0
+        for tid in pair:
+            load = sum(state.teacher_day.get((tid, day), 0) for day in final_days)
+            capacity = max(1, model.teachers[tid].cap * days_count)
+            ratio += load / capacity
+        return (ratio, pair)
 
     return sorted(pairs, key=score)
 
@@ -71,16 +80,16 @@ def repair_order(model, sids: list[str] | None = None) -> list[str]:
     ids = list(sids) if sids is not None else list(model.student_ids)
     domain_peers: dict[str, int] = {}
     for sid in ids:
-        dom = model.domain_of(sid)
+        dom = model.students[sid].domain
         domain_peers[sid] = sum(
-            1 for other in model.student_ids if model.domain_of(other) == dom
+            1 for other in model.student_ids if model.students[other].domain == dom
         )
     return sorted(
         ids,
         key=lambda sid: (
             len(options[sid]),
             domain_peers[sid],
-            len(model.student_available[sid]),
+            len(model.students[sid].avail),
             sid,
         ),
     )
@@ -92,7 +101,7 @@ def place_student(
     student_id: str,
     pair_list: list[tuple[str, str]],
     phase_first: str = "predefence",
-    max_backtracks: int = 3,
+    max_backtracks: int = MIN_REPAIR_ATTEMPTS,
 ) -> list[dict] | None:
     """Placer UN étudiant (pré + finale si éligible) ; état intact si échec.
 
@@ -102,7 +111,7 @@ def place_student(
     """
     if not pair_list:
         return None
-    needs_final = student_id in set(model.final_students)
+    needs_final = model.students[student_id].eligible_final
     if needs_final:
         phase_order = [phase_first, "final" if phase_first == "predefence" else "predefence"]
     else:
@@ -110,7 +119,7 @@ def place_student(
 
     attempts = 0
     for pres, exam in pair_list:
-        if attempts and attempts > max_backtracks:
+        if attempts >= max_backtracks:
             break
         placed: list[dict] = []
         ok = True
@@ -136,12 +145,12 @@ def _earliest_session(state: State, model, student_id: str, phase: str,
     Salles (finale) : du jour le moins chargé au plus chargé, puis par
     identifiant — répartit la pression des salles de façon déterministe.
     """
-    for day in model.phase_days[phase]:
+    for day in sorted(model.period(phase)):
         for slot in range(model.slots_per_day):
             if phase == "final":
                 rooms = sorted(
                     model.room_ids,
-                    key=lambda r: (state.resource_day_count("room", r, day), r),
+                    key=lambda r: (state.room_day.get((r, day), 0), r),
                 )
                 for room in rooms:
                     session = {
@@ -169,10 +178,11 @@ def solve_greedy(instance: dict, config: dict) -> dict:
     options = precompute_jury_options(model)
     gcfg = (config or {}).get("greedy", {})
     phase_first = gcfg.get("schedule_phase_first", "predefence")
-    max_backtracks = int(gcfg.get("max_backtracks_per_student", 3))
+    configured = int(gcfg.get("max_backtracks_per_student", MIN_REPAIR_ATTEMPTS))
+    max_backtracks = max(MIN_REPAIR_ATTEMPTS, configured)
 
     for sid in repair_order(model):
-        ordered_pairs = _pair_order(model, sid, options[sid])
+        ordered_pairs = _pair_order(state, model, options[sid])
         placed = place_student(state, model, sid, ordered_pairs,
                                phase_first=phase_first,
                                max_backtracks=max_backtracks)
@@ -183,11 +193,11 @@ def solve_greedy(instance: dict, config: dict) -> dict:
             )
 
     sessions = sorted(
-        state.sessions,
+        state.sessions.values(),
         key=lambda s: (s["day"], s["slot"], s["student_id"]),
     )
     return {
-        "schema_version": model.schema_version,
+        "schema_version": SCHEMA_VERSION,
         "instance_id": model.instance_id,
         "sessions": sessions,
     }

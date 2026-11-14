@@ -1,28 +1,46 @@
-# Matrice des contraintes : sujet → validateur → test → modèle
+# Matrice des contraintes (P2)
 
-**Propriétaire :** P2 — complémenter chaque ligne à l'implémentation ; c'est la
-preuve de complétude attendue au barème « modélisation et contraintes (5 pts) ».
+Chaque contrainte impérative du sujet est reliée à son code de violation
+(`feasibility.session_violations` / `check_solution`) et au test qui la vérifie.
+Fichiers de tests : `TF` = `tests/test_feasibility.py`, `TM` = `tests/test_model.py`.
 
-| # | Contrainte du sujet | Point de contrôle dans `validator.py` | Test à créer (`tests/`) | Lieu dans le modèle |
+| # | Contrainte du sujet | Code de violation | Où | Test |
 |---|---|---|---|---|
-| 1 | Exactement 1 pré-soutenance par étudiant ; 1 finale ssi `eligible_final` | lignes 272–273 (`final forbidden`) et 296–301 (`expected N sessions`) | `test_feasibility.py` — `test_missing_final`, `test_ineligible_final_forbidden` | coverage de `Model.students` |
-| 2 | `room_id = null` en pré-soutenance ; salle valide en finale | ligne 253–257 | `test_feasibility.py` — `test_room_assignment_rejected` | présence/absence de salle par phase |
-| 3 | Rôles habilités (president / examiner) | lignes 280–282 (`not eligible as`) | `test_feasibility.py` — `test_role_eligibility` | éligibilité du couple |
-| 4 | L'examinateur couvre le domaine de l'étudiant (président exempté) | lignes 283–284 (`does not cover`) | `test_feasibility.py` — `test_examiner_domain` | domaine de l'examinateur |
-| 5 | Jurys distincts : président ≠ examiner (pré) ; 3 distincts en finale (encadrant inclus) | lignes 277–279 (`distinct`) | `test_feasibility.py` — `test_jury_distinct` | unicité des participants |
-| 6 | Continuité du couple (président, examinateur) entre les 2 phases | lignes 302–305 (`continuity violated`) | `test_feasibility.py` — `test_continuity` | jury par étudiant |
-| 7 | Séance dans sa période commune | lignes 274–276 (`outside its common phase period`) | `test_feasibility.py` — `test_common_period` | périodes de `Model` |
-| 8 | Disponibilité du jour/créneau de chaque participant ; salle en finale | lignes 285–294 (`unavailable for whole session`) | `test_feasibility.py` — `test_availability` | ensembles `{(day, slot)}` |
-| 9 | Chevauchement interdit (étudiant, enseignant présent, salle en finale) ; consécutif OK | lignes 288–294 (`overlap`) | `test_feasibility.py` — `test_overlap` | occupations incrémentales |
-| 10 | Plafond journalier enseignant (toutes phases) ; salle (finales seulement) | lignes 306–310 (`daily cap exceeded`) | `test_feasibility.py` — `test_daily_caps` | compteurs journaliers |
-| 11 | 1 créneau par séance, [slot, slot+1) ; dernier créneau du jour permise | lignes 258–259 (bornes du jour/créneau) | `test_feasibility.py` — `test_last_slot` | représentation métrique |
-| 12 | Périodes communes non vides, uniques, disjointes, ordonnées | lignes 115–129 | `test_model.py` — `test_periods` | lecture de `Model` |
-| 13 | Structuration stricte : pas de champ inconnu / manquant ; bool ≠ entier ; `1.0`/`1e0` refusés | lignes 35–97 (Checks) + CLI | fourni + `test_experiment.py` (en-tête CSV) | export v4 |
-| 14 | Encadrant = rapporteur, assiste UNICEMENT à la finale, sans habilitation requise | inclut par les lignes 277–279 + absence d'exam | `test_feasibility.py` — `test_supervisor_attendance` | participants de phase |
+| 1 | Une pré-soutenance par étudiant ; une finale seulement si éligible ; aucun doublon | `coverage`, `duplicate_session`, `not_eligible_final` | `check_solution`, `session_violations` | `test_duplicate_session`, `test_final_not_eligible`, `test_missing_session_is_coverage_error`, `test_extra_final_is_coverage_error`, `test_empty_solution_covers_everything` |
+| 2 | Président habilité à présider | `role_president` | `session_violations` ; filtré à la source dans `Model.jury_candidates` | `test_role_incompatible`, `TM.test_jury_candidates_roles_and_domain` |
+| 3 | Examinateur habilité à examiner | `role_examiner` | idem | `test_role_incompatible`, `TM.test_president_only_cannot_examine` |
+| 4 | Examinateur couvre le domaine de l'étudiant (le président non) | `domain` | idem | `test_domain_incorrect` |
+| 5 | Pré-soutenance : président ≠ examinateur | `jury_not_distinct` | `session_violations` | `test_same_president_and_examiner_forbidden` |
+| 6 | Finale : président, examinateur, encadrant (rapporteur) tous distincts | `jury_not_distinct` | `session_violations` (participants) | `test_supervisor_cannot_be_in_final_jury`, `TM.test_eligible_student_excludes_supervisor` |
+| 7 | Étudiant non éligible : l'encadrant peut être président/examinateur en pré-soutenance | (aucune violation) | `Model.jury_candidates` | `test_supervisor_may_be_in_predefence_jury_if_not_eligible`, `TM.test_non_eligible_student_may_have_supervisor_in_jury` |
+| 8 | Une séance = un créneau, dans l'horizon (jour et créneau entiers) | `range`, `structure`, `unknown_id`, `phase` | `_structure_errors` | `test_structure_errors` |
+| 9 | Disponibilité de l'étudiant | `unavailable_student` | `session_violations` | `test_student_unavailable`, `TM.test_student_unavailability_removes_slot` |
+| 10 | Disponibilité de chaque enseignant présent, dans les deux phases (encadrant compris en finale) | `unavailable_teacher` | idem | `test_teacher_unavailable`, `test_supervisor_availability_required_in_final` |
+| 11 | Disponibilité de la salle (finale) | `unavailable_room` | idem | `test_room_unavailable` |
+| 12 | Pas de chevauchement d'un enseignant présent (séances consécutives permises) | `overlap_teacher` | idem + `State.teacher_occ` | `test_overlap_teacher`, `test_consecutive_sessions_allowed` |
+| 13 | Pas de chevauchement de salle (finales) | `overlap_room` | idem + `State.room_occ` | `test_overlap_room` |
+| 14 | Pas de chevauchement d'étudiant | automatique (périodes disjointes) + `duplicate_session` | — | `test_duplicate_session` |
+| 15 | Plafond journalier d'un enseignant, toutes phases confondues | `cap_teacher` | idem + `State.teacher_day` | `test_teacher_daily_cap` |
+| 16 | Plafond journalier d'une salle (finales uniquement) | `cap_room` | idem + `State.room_day` | `test_room_daily_cap` |
+| 17 | Pré-soutenance sans salle ; finale avec salle existante | `room_on_predefence`, `room_missing` | `_structure_errors` | `test_room_on_predefence_forbidden`, `test_final_requires_room` |
+| 18 | Jour dans la période de la phase | `day_outside_period` | `session_violations` | `test_day_outside_period` |
+| 19 | Continuité : même président et même examinateur dans les deux phases (rôles non interchangeables) | `continuity` | `session_violations` (dans les deux sens) | `test_continuity_break`, `test_continuity_checked_in_both_directions` |
+| 20 | Version du schéma et identifiant d'instance | `schema_version`, `instance_id` | `check_solution` | `test_wrong_instance_id_and_version` |
 
-**Comment utiliser cette matrice :** chaque ligne doit finir par un test qui
-passe ET par un point du modèle qui l'applique. Une ligne sans test ni modèle =
-trou de conception.
+## Verdict identique à celui du validateur
 
-**Comment lire les numéros de ligne :** valables pour la version fournie du
-`validator.py` ; si le pack sera rétéléchargé, re-vérifier avant de citer.
+`TestFuzzAgainstValidator` part de solutions valides construites sur 12 instances synthétiques,
+leur applique 480 mutations aléatoires (jour, créneau, salle, président, examinateur, phase,
+étudiant, suppression, doublon) et exige que `check_solution` et `validator.validate_solution`
+rendent le même verdict valide / invalide.
+
+## Critères (5) : vérification
+
+| Critère | Tests |
+|---|---|
+| `teacher_presence_days` | `test_presence_counts_each_teacher_each_day_once`, `test_final_counts_supervisor_as_present` |
+| `teacher_idle_slots` | `test_idle_slots_example`, `test_single_session_day_has_no_idle` |
+| `teacher_load_range` (enseignants inutilisés inclus) | `test_load_range_includes_unused_teachers` |
+| `supervisor_group_breaks` | `test_group_breaks_online_example`, `test_group_breaks_final_contiguity` |
+| `distinct_jury_pairs` | `test_distinct_pairs_ordered_and_predefence_only` |
+| Égalité avec le validateur (recalcul complet et incrémental) | `test_full_equality_on_valid_solutions`, `test_tracker_follows_random_add_remove_sequence` |
