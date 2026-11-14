@@ -1,63 +1,104 @@
 # Notice de reproduction (P1 + P5)
 
-**Statut :** v0 — à tenir à jour au fur et à mesure ; elle accompagne le code.
+**Version :** 1.1 — Pipeline expérimental opérationnel  
+**Auteurs :** Jean-Marie (P1) & Nick (P5)  
+**Projet :** Planification automatique de soutenances (v4.0) — IFRI, L3 Intelligence Artificielle
 
-## 1. Environnement
+Ce document fournit l'ensemble des commandes pour reproduire pas à pas l'environnement, les tests, un run unitaire instrumenté, la campagne complète et l'analyse statistique.
 
-- Python 3.10+ requis (le validateur fourni n'a AUCUNE dépendance externe).
-- Créer et activer un venv :
+---
+
+## 1. Préparation de l'environnement
+
+Python 3.10 ou supérieur est requis (le validateur officiel ne requiert aucune bibliothèque externe).
 
 ```sh
+# Création et activation de l'environnement virtuel
 python -m venv .venv
-.venv\Scripts\activate          # Windows
+.venv\Scripts\activate          # Windows PowerShell / CMD
+# source .venv/bin/activate     # Linux / macOS
+
+# Installation des dépendances (numpy, scipy, pandas, matplotlib)
 pip install -r requirements.txt
 ```
 
-- `requirements.lock.txt` contient les versions exactes (pip freeze) de
-  l'environnement de campagne.
+---
 
-## 2. Vérifier la baseline fournie
+## 2. Vérification de la suite de tests et de l'oracle
+
+Lancer l'oracle sur l'exemple pédagogique et exécuter la suite de tests unitaire :
 
 ```sh
+# 1. Vérification par le validateur de référence
 python validator.py examples/demo_instance.json examples/demo_solution.json
+
+# 2. Exécution de tous les tests unitaires
 python -m unittest discover -s tests -v
+
+# 3. Exécution spécifique des tests du pipeline expérimental (P5)
+python -m unittest tests/test_experiment.py -v
 ```
 
-Résultat attendu pour la démo : `valid=true` et métriques exactes
-`6, 6, 5, 2, 2` (+ `teacher_session_counts`).
+*Résultat attendu pour la démo :* `valid=true` et métriques :  
+`teacher_presence_days: 6`, `teacher_idle_slots: 2`, `teacher_load_range: 5`, `supervisor_group_breaks: 1`, `distinct_jury_pairs: 2`.
 
-## 3. Résoudre une instance
+---
+
+## 3. Exécuter un run unitaire instrumenté (`scripts/run_one.py`)
+
+Pour exécuter une méthode sur une instance avec chronométrage, validation et traçabilité automatique dans `results/runs.csv` et `results/run_manifest.csv` :
 
 ```sh
-python -m src.solve --instance data/small_01.json --method greedy \
-    --out results/solutions/greedy/small_01.greedy.seed0.json
-python validator.py data/small_01.json results/solutions/greedy/small_01.greedy.seed0.json
+# Exemple avec le glouton sur la démo
+python scripts/run_one.py --instance examples/demo_instance.json --method greedy --seed 0
+
+# Exemple sur une instance du benchmark (budget par défaut : 60s)
+python scripts/run_one.py --instance data/small_01.json --method greedy --seed 0
 ```
 
-Variante optimisée :
+Sorties générées :
+* `results/solutions/<method>/<instance>.<method>.seed<seed>.json` (si valide)
+* `results/validations/<instance>.<method>.seed<seed>.validation.json`
+* Ligne ajoutée dans `results/runs.csv` et dans `results/run_manifest.csv`
+
+---
+
+## 4. Lancer la campagne complète (`scripts/run_campaign.py`)
+
+La campagne exécute automatiquement les 30 instances pour chaque méthode et graine spécifiée :
 
 ```sh
-python -m src.solve --instance data/small_01.json --method lns --seed 0 \
-    --time-limit 60 --config configs/default.json \
-    --out results/solutions/lns/small_01.lns.seed0.json
+# 1. Fiche d'environnement machine (P1)
+python scripts/capture_env.py
+
+# 2. Campagne complète (avec reprise idempotente)
+python scripts/run_campaign.py --config configs/default.json --methods greedy,lns --seeds 0,1,2,3,4 --time-limit 60
 ```
 
-## 4. Campagne complète
+> **Reprise idempotente :** Si la campagne est interrompue, la relancer reprendra uniquement les exécutions non encore enregistrées dans `results/runs.csv`.
+
+---
+
+## 5. Revalidation de toutes les solutions (`scripts/validate_all.py`)
+
+Pour contrôler de manière exhaustive toutes les solutions générées dans `results/solutions/` face à l'oracle et vérifier la stricte égalité avec les métriques internes :
 
 ```sh
-python scripts/capture_env.py                       # fiche machine
-python scripts/run_campaign.py --config configs/final.json \
-    --methods greedy,lns --seeds 0,1,2,3,4 --time-limit 60
 python scripts/validate_all.py
+```
+
+*Sortie attendue :* `Anomalies / divergences détectées : 0`. En cas d'écart, le détail est écrit dans `results/validations/divergences.csv`.
+
+---
+
+## 6. Analyse statistique et génération des figures (`scripts/analyze.py`)
+
+Pour traiter `results/runs.csv`, synthétiser les médianes et générer les tableaux et figures pour le rapport :
+
+```sh
 python scripts/analyze.py --runs results/runs.csv --out results/figures/
 ```
 
-## 5. Conventions
-
-- L'en-tête de `results/runs.csv` est **exactement** celui de
-  `templates/resultats.csv` ; le généré n'est jamais édité à la main.
-- Traçabilité dans `results/run_manifest.csv` : machine, commit Git, hash de
-  config, timestamp, commande.
-- `configs/final.json` est figé avant la campagne et taggé `campaign-v1` ;
-  les essais de réglage vivent dans `configs/tuning.json`.
-- Une seule machine de campagne ; les autres PC = développement.
+*Sorties générées :*
+* `results/figures/summary_table.md` : Tableau récapitulatif par taille et par méthode.
+* `results/figures/taux_validite.png` : Graphique des taux de validité.

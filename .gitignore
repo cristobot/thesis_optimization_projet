@@ -29,3 +29,6 @@ results/tmp
 results/tuning
 
 p4_sprint0
+
+# Cache Matplotlib local
+results/figures/.mpl_cache/
