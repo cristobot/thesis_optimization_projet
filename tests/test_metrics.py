@@ -1,90 +1,152 @@
-"""Tests d'égalité entre src.metrics et validator.compute_metrics (P2).
-
-Vérifications :
-1. métriques de la démo fournies par le validateur (résultat exact attendu) ;
-2. mêmes valeurs recalculées par src.metrics (égalité stricte) ;
-3. permutation de l'ordre des séances : métriques inchangées ;
-4. égalité sur une instance synthétique avec encadrant présent en finale.
-"""
-import json
 import random
 import unittest
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-DEMO = json.loads((ROOT / "examples" / "demo_instance.json").read_text(encoding="utf-8"))
-DEMO_SOLUTION = json.loads((ROOT / "examples" / "demo_solution.json").read_text(encoding="utf-8"))
+from tests_common import tiny_instance, model_of, sess, validator
+from src import feasibility as F
+from src import metrics as M
+from src.model import PRE, FIN, build_model
+import synth
 
-EXPECTED = {
-    "teacher_presence_days": 6,
-    "teacher_idle_slots": 6,
-    "teacher_load_range": 5,
-    "supervisor_group_breaks": 2,
-    "distinct_jury_pairs": 2,
-    "teacher_session_counts": {"ENS-A": 5, "ENS-B": 4, "ENS-C": 3, "ENS-D": 0},
-}
+NAMES = M.METRIC_NAMES
 
 
-class MetricsEqualityTests(unittest.TestCase):
-    def test_validator_reference_on_demo(self):
-        from validator import validate_solution
+def same_as_validator(test, inst, sessions):
+    mine = M.compute_metrics(inst, sessions)
+    ref = validator.compute_metrics(inst, sessions)
+    test.assertEqual(mine, ref)
+    return mine
 
-        report = validate_solution(DEMO, DEMO_SOLUTION)
-        self.assertTrue(report["valid"])
-        self.assertEqual(report["metrics"], EXPECTED)
 
-    def test_internal_metrics_equal_validator(self):
-        from src.metrics import compute_metrics
+class TestHandChecked(unittest.TestCase):
+    """Exemples du sujet, verifies a la main et contre le validateur."""
 
-        self.assertEqual(compute_metrics(DEMO, DEMO_SOLUTION["sessions"]), EXPECTED)
+    def test_idle_slots_example(self):
+        # T3 president a 0 et a 3 le meme jour : creneaux 1 et 2 d'attente (T2 aussi)
+        inst = tiny_instance()
+        sessions = [sess("S1", PRE, 0, 0, "T3", "T2"), sess("S2", PRE, 0, 3, "T3", "T2")]
+        m = same_as_validator(self, inst, sessions)
+        self.assertEqual(m["teacher_idle_slots"], 4)
 
-    def test_order_of_sessions_does_not_matter(self):
-        from src.metrics import compute_metrics
+    def test_single_session_day_has_no_idle(self):
+        inst = tiny_instance()
+        m = same_as_validator(self, inst, [sess("S1", PRE, 0, 0, "T3", "T2")])
+        self.assertEqual(m["teacher_idle_slots"], 0)
 
-        sessions = list(DEMO_SOLUTION["sessions"])
-        rng = random.Random(7)
-        shuffled = sessions[:]
-        rng.shuffle(shuffled)
-        self.assertEqual(compute_metrics(DEMO, shuffled), compute_metrics(DEMO, sessions))
+    def test_presence_counts_each_teacher_each_day_once(self):
+        inst = tiny_instance()
+        sessions = [sess("S1", PRE, 0, 0, "T3", "T2"), sess("S2", PRE, 0, 1, "T3", "T2"),
+                    sess("S4", PRE, 1, 0, "T3", "T2")]
+        m = same_as_validator(self, inst, sessions)
+        self.assertEqual(m["teacher_presence_days"], 4)    # T3 et T2 x jours 0 et 1
 
-    def test_synthetic_instance_matches_validator(self):
-        """Instance minimale : l'encadrant doit compter dans les charges finale."""
-        from validator import compute_metrics as oracle
-        from src.metrics import compute_metrics as ours
+    def test_final_counts_supervisor_as_present(self):
+        inst = tiny_instance()
+        m = same_as_validator(self, inst, [sess("S1", FIN, 2, 0, "T3", "T2", "R1")])
+        self.assertEqual(m["teacher_session_counts"]["T1"], 1)     # encadrant-rapporteur
+        self.assertEqual(m["teacher_presence_days"], 3)
 
-        instance = {
-            "instance_id": "synth", "schema_version": "4.0",
-            "days": 2, "slots_per_day": 2,
-            "predefence_days": [0], "final_defence_days": [1],
-            "domains": ["algo"],
-            "teachers": [
-                {"id": "T1", "domains": ["algo"], "eligible_roles": ["president"],
-                 "max_sessions_per_day": 2, "availability": [{"day": 0, "slots": [0, 1]}, {"day": 1, "slots": [0, 1]}]},
-                {"id": "T2", "domains": ["algo"], "eligible_roles": ["examiner"],
-                 "max_sessions_per_day": 2, "availability": [{"day": 0, "slots": [0, 1]}, {"day": 1, "slots": [0, 1]}]},
-                {"id": "T3", "domains": [], "eligible_roles": [],
-                 "max_sessions_per_day": 2, "availability": [{"day": 1, "slots": [0]}]},
-            ],
-            "rooms": [{"id": "R1", "max_sessions_per_day": 2,
-                       "availability": [{"day": 1, "slots": [0, 1]}]}],
-            "students": [
-                {"id": "S1", "domain": "algo", "supervisor_id": "T3",
-                 "eligible_final": True, "availability": [{"day": 0, "slots": [0, 1]}, {"day": 1, "slots": [0, 1]}]},
-                {"id": "S2", "domain": "algo", "supervisor_id": "T3",
-                 "eligible_final": True, "availability": [{"day": 0, "slots": [0, 1]}, {"day": 1, "slots": [1]}]},
-            ],
-        }
-        sessions = [
-            {"student_id": "S1", "phase": "predefence", "day": 0, "slot": 0,
-             "room_id": None, "president_id": "T1", "examiner_id": "T2"},
-            {"student_id": "S2", "phase": "predefence", "day": 0, "slot": 1,
-             "room_id": None, "president_id": "T1", "examiner_id": "T2"},
-            {"student_id": "S1", "phase": "final", "day": 1, "slot": 0,
-             "room_id": "R1", "president_id": "T1", "examiner_id": "T2"},
-            {"student_id": "S2", "phase": "final", "day": 1, "slot": 1,
-             "room_id": "R1", "president_id": "T1", "examiner_id": "T2"},
-        ]
-        self.assertEqual(ours(instance, sessions), oracle(instance, sessions))
+    def test_load_range_includes_unused_teachers(self):
+        inst = tiny_instance()
+        m = same_as_validator(self, inst, [sess("S1", PRE, 0, 0, "T3", "T2"),
+                                           sess("S2", PRE, 0, 1, "T3", "T2")])
+        self.assertEqual(m["teacher_load_range"], 2)               # max 2, min 0 (T1, T4, T5)
+
+    def test_group_breaks_online_example(self):
+        # creneaux 1, 1, 2, 4 d'un meme encadrant -> groupes {1,2} et {4} -> 1 rupture
+        inst = tiny_instance()
+        inst["slots_per_day"] = 5
+        for s in inst["students"]:
+            s["supervisor_id"] = "T1"
+        sessions = [sess("S1", PRE, 0, 1, "T3", "T2"), sess("S2", PRE, 0, 1, "T4", "T5"),
+                    sess("S3", PRE, 0, 2, "T3", "T2"), sess("S4", PRE, 0, 4, "T3", "T2")]
+        m = same_as_validator(self, inst, sessions)
+        self.assertEqual(m["supervisor_group_breaks"], 1)
+
+    def test_group_breaks_final_contiguity(self):
+        inst = tiny_instance()
+        for s in inst["students"]:
+            s["supervisor_id"] = "T1"
+        base = [("S1", 0), ("S2", 1)]
+        contiguous = [sess(i, FIN, 2, k, "T3", "T2", "R1") for i, k in base]
+        gap = [sess("S1", FIN, 2, 0, "T3", "T2", "R1"), sess("S2", FIN, 2, 2, "T3", "T2", "R1")]
+        other_room = [sess("S1", FIN, 2, 0, "T3", "T2", "R1"), sess("S2", FIN, 2, 1, "T3", "T2", "R2")]
+        self.assertEqual(same_as_validator(self, inst, contiguous)["supervisor_group_breaks"], 0)
+        self.assertEqual(same_as_validator(self, inst, gap)["supervisor_group_breaks"], 1)
+        self.assertEqual(same_as_validator(self, inst, other_room)["supervisor_group_breaks"], 1)
+
+    def test_distinct_pairs_ordered_and_predefence_only(self):
+        inst = tiny_instance()
+        sessions = [sess("S1", PRE, 0, 0, "T1", "T2"), sess("S2", PRE, 0, 1, "T1", "T2"),
+                    sess("S4", PRE, 1, 0, "T5", "T1"), sess("S3", PRE, 1, 1, "T1", "T5"),
+                    sess("S1", FIN, 2, 0, "T4", "T2", "R1")]      # la finale ne compte pas
+        m = same_as_validator(self, inst, sessions)
+        self.assertEqual(m["distinct_jury_pairs"], 3)              # (T1,T2) (T5,T1) (T1,T5)
+
+    def test_vector_order(self):
+        inst = tiny_instance()
+        m = M.compute_metrics(inst, [sess("S1", PRE, 0, 0, "T3", "T2")])
+        self.assertEqual(M.metrics_vector(m), tuple(m[k] for k in NAMES))
+
+
+class TestAgainstValidatorOnRandomSolutions(unittest.TestCase):
+    def test_full_equality_on_valid_solutions(self):
+        rng = random.Random(11)
+        sizes = [(8, 6), (12, 8), (20, 10), (40, 14)]
+        for seed in range(16):
+            n_students, n_teachers = sizes[seed % len(sizes)]
+            inst = synth.make_instance(seed, n_students=n_students, n_teachers=n_teachers,
+                                       n_rooms=2 + seed % 2, slots=6 + seed % 3)
+            model = build_model(inst)
+            sol = synth.random_valid_solution(model, rng)
+            self.assertIsNotNone(sol)
+            ref = validator.validate_solution(inst, sol)
+            self.assertTrue(ref["valid"])
+            self.assertEqual(M.compute_metrics(inst, sol["sessions"]), ref["metrics"])
+            # la version incrementale (etat reconstruit) donne la meme chose
+            self.assertEqual(F.State.from_solution(model, sol).metrics(), ref["metrics"])
+
+
+class TestIncrementalTracker(unittest.TestCase):
+    def test_tracker_follows_random_add_remove_sequence(self):
+        rng = random.Random(3)
+        for seed in range(8):
+            inst = synth.make_instance(seed, n_students=18, n_teachers=9)
+            model = build_model(inst)
+            sol = synth.random_valid_solution(model, rng)
+            self.assertIsNotNone(sol)
+            sessions = list(sol["sessions"])
+            rng.shuffle(sessions)
+            tr = M.MetricsTracker(model.teacher_ids, model.supervisor_of)
+            current = []
+            for s in sessions:                      # ajouts
+                tr.add(s)
+                current.append(s)
+                self.assertEqual(tr.metrics(), M.compute_metrics(inst, current))
+            for _ in range(len(sessions)):          # retraits puis rajouts melanges
+                s = current.pop(rng.randrange(len(current)))
+                tr.remove(s)
+                self.assertEqual(tr.metrics(), M.compute_metrics(inst, current))
+                if rng.random() < 0.4:
+                    tr.add(s)
+                    current.append(s)
+                    self.assertEqual(tr.metrics(), M.compute_metrics(inst, current))
+
+    def test_empty_tracker_matches_empty_computation(self):
+        inst = tiny_instance()
+        model = model_of(inst)
+        tr = M.MetricsTracker(model.teacher_ids, model.supervisor_of)
+        self.assertEqual(tr.metrics(), M.compute_metrics(inst, []))
+        self.assertEqual(tr.vector(), (0, 0, 0, 0, 0))
+
+    def test_tracker_copy_is_independent(self):
+        inst = tiny_instance()
+        model = model_of(inst)
+        a = M.MetricsTracker(model.teacher_ids, model.supervisor_of)
+        a.add(sess("S1", PRE, 0, 0, "T3", "T2"))
+        b = a.copy()
+        b.add(sess("S2", PRE, 0, 3, "T3", "T2"))
+        self.assertEqual(a.metrics(), M.compute_metrics(inst, [sess("S1", PRE, 0, 0, "T3", "T2")]))
+        self.assertEqual(b.metrics()["teacher_idle_slots"], 4)
 
 
 if __name__ == "__main__":

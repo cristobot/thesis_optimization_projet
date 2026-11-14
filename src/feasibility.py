@@ -1,212 +1,264 @@
-"""Faisabilité et contraintes impératives (P2).
+"""P2 - Faisabilite : une seule source de verite pour toutes les contraintes.
 
-PARTAGÉ par le glouton (P3) et la LNS / recuit (P4) : aucune règle métier
-dupliquée ailleurs ; le validateur fourni reste l'oracle final
-(tests/test_metrics.py + scripts/validate_all.py vérifient la concordance).
+  * session_violations(state, session) : generateur paresseux de (code, message) ;
+  * can_place = "aucune violation" (sortie des la premiere) ;
+  * place / unplace : mise a jour incrementale (occupations, plafonds, criteres) ;
+  * check_solution(model, solution) : controle complet d'une solution ;
+  * State : planning partiel, copiable.
 
-État incrémental sous forme d'ensembles de créneaux occupés :
-  busy[kind][resource_id][day] = {slots occupés}
-compteurs de plafond :
-  day_count[kind][(resource_id, day)] = nb séances
-(kinds utilisés : "teacher", "student", "room" — la salle ne sert qu'en finale).
-
-Contraintes couvertes par can_place() (miroir de validator.validate_solution) :
-1. phase ∈ {predefence, final}, jour/créneau dans l'horizon ;
-2. room_id=None en pré-soutenance ; salle existante en finale ;
-3. finale interdite si eligible_final=False ;
-4. jour dans la période commune de la phase ;
-5. participants distincts (président ≠ examinateur ; + encadrant ≠ en finale) ;
-6. habilitations président/examinateur + examen couvre le domaine de l'étudiant ;
-7. disponibilité (day, slot) de l'étudiant, du président, de l'examinateur,
-   de l'encadrant (finale) et de la salle (finale) ;
-8. aucun chevauchement (durée 1 création : conflit = même créneau occupé ;
-   les créneaux consécutifs sont autorisés) ;
-9. plafonds journaliers : enseignants (toutes phases), salles (finale).
-
-Le décompte « exactement 1 pré + 1 finale ssi éligible » est assuré au niveau
-du planificateur (greedy/LNS), pas par can_place sur une séance isolée.
+Une seance est un dict aux champs du schema de solution :
+student_id, phase, day, slot, room_id, president_id, examiner_id.
 """
 from __future__ import annotations
 
-PHASES = ("predefence", "final")
-SESSION_FIELDS = ("student_id", "phase", "day", "slot",
-                  "room_id", "president_id", "examiner_id")
+from collections import Counter
+
+try:
+    from .model import PRE, FIN, PHASES, Model
+    from .metrics import MetricsTracker, participants
+except ImportError:  # usage "plat"
+    from model import PRE, FIN, PHASES, Model
+    from metrics import MetricsTracker, participants
+
+SCHEMA_VERSION = "4.0"
+SESSION_FIELDS = frozenset(
+    {"student_id", "phase", "day", "slot", "room_id", "president_id", "examiner_id"})
 
 
 class State:
-    """Occupations courantes d'un planning en construction/édition."""
+    """Planning partiel et ses occupations. Les seances stockees ne sont jamais
+    modifiees ; copy() est obligatoire avant toute modification en parallele."""
 
-    __slots__ = ("model", "busy", "day_count", "sessions")
+    __slots__ = ("model", "sessions", "teacher_occ", "room_occ",
+                 "teacher_day", "room_day", "tracker")
 
-    def __init__(self, model):
+    def __init__(self, model: Model):
         self.model = model
-        self.busy = {
-            "teacher": {},
-            "student": {},
-            "room": {},
-        }
-        self.day_count = {
-            "teacher": {},
-            "room": {},
-        }
-        self.sessions: list[dict] = []
+        self.sessions = {}      # (student_id, phase) -> seance
+        self.teacher_occ = {}   # (enseignant, jour, creneau) -> etudiant
+        self.room_occ = {}      # (salle, jour, creneau) -> etudiant
+        self.teacher_day = {}   # (enseignant, jour) -> nb de seances
+        self.room_day = {}      # (salle, jour) -> nb de seances
+        self.tracker = MetricsTracker(model.teacher_ids, model.supervisor_of)
 
-    # --- Manipulations internes ---
-    def _busy_slot_set(self, kind: str, rid: str, day: int) -> set:
-        per_resource = self.busy[kind].setdefault(rid, {})
-        return per_resource.setdefault(day, set())
+    def copy(self) -> "State":
+        new = State.__new__(State)
+        new.model = self.model
+        new.sessions = dict(self.sessions)
+        new.teacher_occ = dict(self.teacher_occ)
+        new.room_occ = dict(self.room_occ)
+        new.teacher_day = dict(self.teacher_day)
+        new.room_day = dict(self.room_day)
+        new.tracker = self.tracker.copy()
+        return new
 
-    def _count(self, kind: str, rid: str, day: int) -> int:
-        return self.day_count[kind].get((rid, day), 0)
+    @classmethod
+    def from_solution(cls, model: Model, solution: dict, check: bool = True) -> "State":
+        """Etat a partir d'un dict de solution (ex. solution initiale de la LNS)."""
+        state = cls(model)
+        for s in solution["sessions"]:
+            place(state, s, check=check)
+        return state
 
-    # --- Vue lecture ---
-    def session_count(self, student_id: str, phase: str) -> int:
-        return sum(
-            1 for s in self.sessions
-            if s["student_id"] == student_id and s["phase"] == phase
-        )
+    def is_complete(self) -> bool:
+        return len(self.sessions) == self.model.n_sessions
 
-    def resource_day_count(self, kind: str, rid: str, day: int) -> int:
-        """Séances déjà comptées ce jour pour la ressource (kind: teacher|room)."""
-        return self.day_count[kind].get((rid, day), 0)
+    def metrics(self) -> dict:
+        return self.tracker.metrics()
 
-    def clone(self) -> "State":
-        """Copie profonde coût O(séances) — deux fonctions ne partagent jamais un état."""
-        copy = State(self.model)
-        for kind, per_resource in self.busy.items():
-            for rid, by_day in per_resource.items():
-                copy.busy[kind][rid] = {day: set(slots) for day, slots in by_day.items()}
-        for kind, by_key in self.day_count.items():
-            copy.day_count[kind] = dict(by_key)
-        copy.sessions = [dict(s) for s in self.sessions]
-        return copy
+    def to_solution(self) -> dict:
+        """Dict de solution (ordre deterministe : etudiant, puis phase)."""
+        ordered = sorted(self.sessions.values(),
+                         key=lambda s: (s["student_id"], s["phase"] != PRE))
+        return {"schema_version": SCHEMA_VERSION,
+                "instance_id": self.model.instance_id,
+                "sessions": [dict(s) for s in ordered]}
 
 
-def participants(model, session: dict) -> list[str]:
-    """Participants d'une séance : jury (+ encadrant s'il s'agit d'une finale)."""
-    result = [session["president_id"], session["examiner_id"]]
-    if session["phase"] == "final":
-        result.append(model.supervisor_of(session["student_id"]))
-    return result
+# --------------------------------------------------------------------------
+# Regles de faisabilite d'une seance (source unique)
+# --------------------------------------------------------------------------
+def _structure_errors(m: Model, s):
+    if type(s) is not dict:
+        return [("structure", "la seance doit etre un objet")]
+    if set(s) != SESSION_FIELDS:
+        return [("structure", f"champs attendus {sorted(SESSION_FIELDS)}, recus {sorted(map(str, s))}")]
+    bad = []
+    if type(s["student_id"]) is not str or s["student_id"] not in m.students:
+        bad.append(("unknown_id", "student_id inconnu"))
+    for f in ("president_id", "examiner_id"):
+        if type(s[f]) is not str or s[f] not in m.teachers:
+            bad.append(("unknown_id", f"{f} inconnu"))
+    phase = s["phase"]
+    if type(phase) is not str or phase not in PHASES:
+        bad.append(("phase", "phase inconnue"))
+    elif phase == PRE:
+        if s["room_id"] is not None:
+            bad.append(("room_on_predefence", "room_id doit etre null en pre-soutenance"))
+    elif type(s["room_id"]) is not str:
+        bad.append(("room_missing", "une finale exige une salle"))
+    elif s["room_id"] not in m.rooms:
+        bad.append(("unknown_id", "room_id inconnu"))
+    if type(s["day"]) is not int or not 0 <= s["day"] < m.days:
+        bad.append(("range", "jour hors de l'horizon"))
+    if type(s["slot"]) is not int or not 0 <= s["slot"] < m.slots_per_day:
+        bad.append(("range", "creneau hors de l'horizon"))
+    return bad
+
+
+def session_violations(state: State, s):
+    """Genere les violations (code, message) de la seance par rapport a l'etat.
+    Paresseux : can_place s'arrete a la premiere."""
+    m = state.model
+    bad = _structure_errors(m, s)
+    if bad:
+        yield from bad
+        return
+    sid, phase, day, slot = s["student_id"], s["phase"], s["day"], s["slot"]
+    p, e, rid = s["president_id"], s["examiner_id"], s["room_id"]
+    st = m.students[sid]
+
+    if (sid, phase) in state.sessions:
+        yield ("duplicate_session", f"{sid} a deja une seance {phase}")
+    if phase == FIN and not st.eligible_final:
+        yield ("not_eligible_final", f"{sid} n'est pas eligible a la finale")
+    if day not in m.period(phase):
+        yield ("day_outside_period", f"jour {day} hors de la periode {phase}")
+
+    jury = participants(s, m.supervisor_of)
+    if len(set(jury)) != len(jury):
+        yield ("jury_not_distinct", "membres du jury non distincts (encadrant inclus en finale)")
+    if not m.teachers[p].can_preside:
+        yield ("role_president", f"{p} n'est pas habilite president")
+    if not m.teachers[e].can_examine:
+        yield ("role_examiner", f"{e} n'est pas habilite examinateur")
+    if st.domain not in m.teachers[e].domains:
+        yield ("domain", f"{e} ne couvre pas le domaine {st.domain}")
+
+    other = state.sessions.get((sid, FIN if phase == PRE else PRE))
+    if other is not None and (other["president_id"], other["examiner_id"]) != (p, e):
+        yield ("continuity", "meme president et meme examinateur exiges entre les deux phases")
+
+    key = (day, slot)
+    if key not in st.avail:
+        yield ("unavailable_student", f"{sid} indisponible")
+    members = set(jury)
+    for t in members:
+        if key not in m.teachers[t].avail:
+            yield ("unavailable_teacher", f"{t} indisponible")
+        if (t, day, slot) in state.teacher_occ:
+            yield ("overlap_teacher", f"{t} deja occupe au jour {day} creneau {slot}")
+        if state.teacher_day.get((t, day), 0) + 1 > m.teachers[t].cap:
+            yield ("cap_teacher", f"plafond journalier de {t} depasse")
+    if phase == FIN:
+        if key not in m.rooms[rid].avail:
+            yield ("unavailable_room", f"salle {rid} indisponible")
+        if (rid, day, slot) in state.room_occ:
+            yield ("overlap_room", f"salle {rid} deja occupee")
+        if state.room_day.get((rid, day), 0) + 1 > m.rooms[rid].cap:
+            yield ("cap_room", f"plafond journalier de la salle {rid} depasse")
 
 
 def can_place(state: State, session: dict) -> bool:
-    """Vérifier la faisabilité d'une séance sans la poser (aucune mutation)."""
-    model = state.model
-    phase = session["phase"]
-    if phase not in PHASES:
+    """Faisabilite d'une seance sans la poser."""
+    for _ in session_violations(state, session):
         return False
-    day, slot = session["day"], session["slot"]
-    if not (0 <= day < model.days and 0 <= slot < model.slots_per_day):
-        return False
-    sid, pres, exam = session["student_id"], session["president_id"], session["examiner_id"]
-    if sid not in model.students or pres not in model.teachers or exam not in model.teachers:
-        return False
-
-    if phase == "predefence":
-        if session["room_id"] is not None:
-            return False  # pré-soutenance en ligne : aucune salle
-    else:
-        if session["room_id"] not in model.rooms:
-            return False
-        if not model.students[sid]["eligible_final"]:
-            return False  # « final forbidden: student is not eligible »
-
-    if day not in model.phase_days[phase]:
-        return False  # séance hors de sa période commune
-
-    jury = participants(model, session)
-    if len(set(jury)) != len(jury):
-        return False  # participants doivent être distincts
-    if "president" not in model.teacher_role[pres]:
-        return False
-    if "examiner" not in model.teacher_role[exam]:
-        return False
-    if model.domain_of(sid) not in model.teacher_domains[exam]:
-        return False  # examinateur doit couvrir le domaine
-
-    # Disponibilité de chaque ressource (durée 1 création) :
-    needs = [("teacher", pres), ("teacher", exam), ("student", sid)]
-    if phase == "final":
-        needs.append(("teacher", model.supervisor_of(sid)))
-        needs.append(("room", session["room_id"]))
-    for kind, rid in needs:
-        available = (model.teacher_available if kind == "teacher"
-                     else model.student_available if kind == "student"
-                     else model.room_available)[rid]
-        if (day, slot) not in available:
-            return False
-
-    # Chevauchement (durée 1) : créneau déjà occupé par la ressource ?
-    for kind, rid in needs:
-        if slot in state._busy_slot_set(kind, rid, day):
-            return False
-        if kind == "student":
-            continue
-        cap = model.teacher_cap[rid] if kind == "teacher" else model.room_cap[rid]
-        if state._count(kind, rid, day) + 1 > cap:
-            return False  # plafond journalier dépassé
     return True
 
 
-def place(state: State, session: dict) -> None:
-    """Poser une séance (met à jour les occupations). can_place doit être vrai."""
-    sid, phase = session["student_id"], session["phase"]
-    day, slot = session["day"], session["slot"]
-    resources = [("teacher", session["president_id"]),
-                 ("teacher", session["examiner_id"]),
-                 ("student", sid)]
-    if phase == "final":
-        resources.append(("teacher", state.model.supervisor_of(sid)))
-        resources.append(("room", session["room_id"]))
-    seen: set[str] = set()
-    for kind, rid in resources:
-        if kind == "teacher":  # un enseignant compte UNE fois par séance
-            key = rid
-            if key in seen:
-                continue
-            seen.add(key)
-            state.day_count["teacher"][(rid, day)] = state._count("teacher", rid, day) + 1
-        state._busy_slot_set(kind, rid, day).add(slot)
-    if phase == "final":
-        rid = session["room_id"]
-        state.day_count["room"][(rid, day)] = state._count("room", rid, day) + 1
-    state.sessions.append(session)
+def place(state: State, session: dict, check: bool = True) -> None:
+    """Pose la seance. check=False : l'appelant a deja appele can_place."""
+    if check:
+        for code, msg in session_violations(state, session):
+            raise ValueError(f"[{code}] {msg}")
+    s = dict(session)
+    m = state.model
+    sid, phase, day, slot = s["student_id"], s["phase"], s["day"], s["slot"]
+    state.sessions[(sid, phase)] = s
+    for t in set(participants(s, m.supervisor_of)):
+        state.teacher_occ[(t, day, slot)] = sid
+        state.teacher_day[(t, day)] = state.teacher_day.get((t, day), 0) + 1
+    if phase == FIN:
+        rid = s["room_id"]
+        state.room_occ[(rid, day, slot)] = sid
+        state.room_day[(rid, day)] = state.room_day.get((rid, day), 0) + 1
+    state.tracker.add(s)
 
 
-def unplace(state: State, session: dict) -> None:
-    """Retirer une séance (édition LNS) — inverse exact de place()."""
-    sid, phase = session["student_id"], session["phase"]
-    day, slot = session["day"], session["slot"]
-    resources = [("teacher", session["president_id"]),
-                 ("teacher", session["examiner_id"]),
-                 ("student", sid)]
-    if phase == "final":
-        resources.append(("teacher", state.model.supervisor_of(sid)))
-        resources.append(("room", session["room_id"]))
-    seen: set[str] = set()
-    for kind, rid in resources:
-        if kind == "teacher":
-            if rid in seen:
-                continue
-            seen.add(rid)
-            state.day_count["teacher"][(rid, day)] = state._count("teacher", rid, day) - 1
-        state._busy_slot_set(kind, rid, day).discard(slot)
-    if phase == "final":
-        rid = session["room_id"]
-        state.day_count["room"][(rid, day)] = state._count("room", rid, day) - 1
-    state.sessions.remove(session)
+def unplace(state: State, ref) -> dict:
+    """Retire une seance, designee par la seance ou par (student_id, phase).
+    Renvoie la seance retiree ; KeyError si elle n'est pas posee."""
+    key = ref if isinstance(ref, tuple) else (ref["student_id"], ref["phase"])
+    s = state.sessions.pop(key)
+    m = state.model
+    day, slot = s["day"], s["slot"]
+    for t in set(participants(s, m.supervisor_of)):
+        del state.teacher_occ[(t, day, slot)]
+        n = state.teacher_day[(t, day)] - 1
+        if n:
+            state.teacher_day[(t, day)] = n
+        else:
+            del state.teacher_day[(t, day)]
+    if s["phase"] == FIN:
+        rid = s["room_id"]
+        del state.room_occ[(rid, day, slot)]
+        n = state.room_day[(rid, day)] - 1
+        if n:
+            state.room_day[(rid, day)] = n
+        else:
+            del state.room_day[(rid, day)]
+    state.tracker.remove(s)
+    return s
 
 
-def build_state_from_sessions(model, sessions: list[dict]) -> State:
-    """Reconstruire un State complet depuis une liste de séances (LNS).
+def iter_placements(state: State, student_id: str, phase: str, president: str, examiner: str):
+    """Seances faisables (jour, creneau, salle) pour un jury donne, dans l'ordre
+    jour -> creneau -> salle. Passe uniquement par can_place."""
+    m = state.model
+    rooms = (None,) if phase == PRE else m.room_ids
+    for day, slot in m.slots_for(student_id, phase):
+        for rid in rooms:
+            s = {"student_id": student_id, "phase": phase, "day": day, "slot": slot,
+                 "room_id": rid, "president_id": president, "examiner_id": examiner}
+            if can_place(state, s):
+                yield s
 
-    Lève ValueError si une séance enfreint une contrainte — on refuse
-    silencieusement d'éditer une base invalide.
-    """
+
+# --------------------------------------------------------------------------
+# Controle complet d'une solution
+# --------------------------------------------------------------------------
+def check_solution(model: Model, solution) -> list:
+    """Liste de violations (code, message) ; liste vide <=> solution recevable.
+    Meme verdict que validator.validate_solution (verifie par fuzzing en test)."""
+    if type(solution) is not dict or set(solution) != {"schema_version", "instance_id", "sessions"}:
+        return [("structure", "champs attendus : schema_version, instance_id, sessions")]
+    errors = []
+    if solution["schema_version"] != SCHEMA_VERSION:
+        errors.append(("schema_version", "doit valoir 4.0"))
+    if solution["instance_id"] != model.instance_id:
+        errors.append(("instance_id", "ne correspond pas a l'instance"))
+    sessions = solution["sessions"]
+    if type(sessions) is not list:
+        return errors + [("structure", "sessions doit etre une liste")]
     state = State(model)
-    for session in sessions:
-        if not can_place(state, session):
-            raise ValueError(f"séance infaisable dans l'état courant : {session}")
-        place(state, session)
-    return state
+    counts = Counter()
+    for i, s in enumerate(sessions):
+        found = list(session_violations(state, s))
+        if found:
+            errors.extend((c, f"sessions[{i}]: {msg}") for c, msg in found)
+        else:
+            place(state, s, check=False)
+        if (type(s) is dict and type(s.get("student_id")) is str
+                and type(s.get("phase")) is str):
+            counts[(s["student_id"], s["phase"])] += 1
+    for sid in model.student_ids:
+        expected = {PRE: 1, FIN: int(model.students[sid].eligible_final)}
+        for phase, n in expected.items():
+            if counts[(sid, phase)] != n:
+                errors.append(("coverage",
+                               f"{sid}: {n} seance(s) {phase} attendue(s), {counts[(sid, phase)]} trouvee(s)"))
+    return errors
+
+
+def is_feasible(model: Model, solution) -> bool:
+    return not check_solution(model, solution)

@@ -1,75 +1,57 @@
-# Modèle du problème (P2)
+# Modèle, structures de données et hypothèses (P2)
 
-**Statut :** squelette v0 — à compléter par P2 (J1→J2), relu contre `validator.py`.
+## 1. Représentation des décisions
 
-## 1. Données d'une instance v4.0
+Une **séance** est un dictionnaire aux champs exacts du schéma de solution :
+`student_id, phase, day, slot, room_id, president_id, examiner_id`
+(`room_id = null` en pré-soutenance). Une solution est l'ensemble de ces séances.
 
-| Champs | Rôle | Type |
-|---|---|---|
-| `days`, `slots_per_day` | horizon : jours 0..days−1 ; créneaux 0..slots_per_day−1 | entiers ≥ 1 |
-| `predefence_days`, `final_defence_days` | périodes communes, non vides, disjoints, ordonnées (max pré < min finale) | tableaux d'entiers |
-| `domains` | domaines scientifiques | chaînes |
-| `teachers[]` | id, `domains[]`, `eligible_roles[]` ⊆ {president, examiner}, `max_sessions_per_day`, `availability` | |
-| `rooms[]` | id, `max_sessions_per_day`, `availability` (finale seulement) | |
-| `students[]` | id, `domain`, `supervisor_id` (encadrant = rapporteur), `eligible_final`, `availability` | |
+Lien avec la formulation mathématique du groupe :
 
-`availability` = liste de blocs `{day, slots[]}` ; jour/créneau absent = indisponible.
+| Formulation | Dans le code |
+|---|---|
+| `x^pres_{i,j}`, `x^exam_{i,j}` (jury unique par étudiant) | `president_id`, `examiner_id` identiques dans les deux séances d'un étudiant (continuité) |
+| `d_i^pre, s_i^pre` | `day`, `slot` de la séance `phase = predefence` |
+| `d_i^fin, s_i^fin, r_i` | `day`, `slot`, `room_id` de la séance `phase = final` |
+| `partic^pre_{i,j}`, `partic^fin_{i,j}` | `metrics.participants(session, supervisor_of)` : président, examinateur, et encadrant en finale |
 
-## 2. Décisions (variables)
+Les deux phases sont liées par la continuité (même couple président/examinateur) ; l'ordre des
+périodes est garanti par les données (`predefence_days` précède `final_defence_days`).
 
-Par étudiant `s` :
+## 2. Structures
 
-- le couple de jury ordonné `(president_id[s], examiner_id[s])` ;
-- pour chaque séance (s, φ), φ ∈ {predefence, final si admissible} :
-  `(day[s, φ]`, `slot[s, φ])` + `room_id[s, final]` (finale uniquement).
+* **`model.Model`** (immuable) : enseignants, salles, étudiants, périodes ; disponibilités en
+  ensembles `(jour, créneau)` ; `jury_candidates(étudiant)` (couples admissibles, calculés une
+  fois par clé `(domaine, encadrant si éligible)`) ; `slots_for(étudiant, phase)` ; `n_sessions`.
+* **`feasibility.State`** (planning partiel, copiable) : séances posées + tables d'occupation
+  `(enseignant, jour, créneau)`, `(salle, jour, créneau)`, compteurs journaliers
+  `(enseignant, jour)` et `(salle, jour)`, et un `MetricsTracker`.
+* **`metrics.MetricsTracker`** : les 5 critères maintenus de façon incrémentale.
 
-Le couple de jury est choisi UN SEUL FOIS et réutilisé aux deux phases
-(continuité hard, cf. §3). L'encadrant est une donnée, pas une décision : il
-assiste UNIQUEMENT à la finale (rapporteur), sans aucune habilitation
-supplémentaire ni obligation de domaine.
+## 3. Complexité
 
-## 3. Contraintes impératives (liste de complétude)
+* `can_place` : O(taille du jury) = O(1) (≈ 1,4 µs mesurés sur une instance de 130 étudiants).
+* `place` / `unplace` : O(1) pour les occupations ; O(k) pour les critères, où k est le nombre de
+  créneaux de la clé touchée (créneaux par jour, ou file de finales d'une salle/jour).
+* `jury_candidates` : au plus |présidents| × |examinateurs| couples par clé, calculés à la
+  construction (≈ 10 ms pour 130 étudiants et 30 enseignants).
 
-1. exactement une pré-soutenance par étudiant ; exactement une finale ssi
-   `eligible_final=true`, aucune sinon (aucun doublon, aucun étudiant oublié) ;
-2. rôle : president habilité "president", examiner habilité "examiner" ;
-3. domaine : examiner ∈ domaines de l'étudiant ; président sans contrainte de domaine ;
-4. distinctness : président ≠ examiner (les 2 phases) ; en finale, les 3
-   enseignants sont distincts (encadrant inclus) ;
-5. continuité : même couple président/examinateur dans les 2 phases ;
-6. périodes : pré ∈ predefence_days ; finale ∈ final_defence_days ;
-7. 1 créneau par séance, pour les deux phases, [slot, slot+1) ;
-8. disponibilité du jour/créneau pour chaque participant (les 2 phases) +
-   la salle en finale ; pas de disponibilité de salle en pré-soutenance ;
-9. non-chevauchement par étudiant, par enseignant PRESENT (les 2 phases) et
-   par salle (finale) ; deux séances consécutives ne se chevauchent pas ;
-10. plafonds journaliers : enseignant (toutes phases), salle (finales seulement).
+## 4. Hypothèses (elles ne modifient pas les règles du sujet)
 
-## 4. Stratégie multiobjectif (à justifier — P2 + équipe)
+1. L'instance est validée (`validator.validate_instance`) par le chargeur avant `build_model`.
+2. Les identifiants sont des chaînes opaques ; leur tri n'est utilisé que pour rendre les
+   résultats déterministes, jamais pour décider (aucune règle propre à un identifiant).
+3. Une séance occupe un seul créneau ; deux séances peuvent se suivre.
+4. Un étudiant ne peut pas être en conflit avec lui-même entre les phases (périodes disjointes) :
+   aucune table d'occupation n'est tenue pour les étudiants, seul le doublon `(étudiant, phase)` est refusé.
+5. L'état `State` stocke des copies des séances ; elles ne sont jamais modifiées. Pour explorer
+   deux variantes, utiliser `State.copy()`.
+6. La vérification complète `check_solution` n'appelle pas le validateur ; son verdict lui est
+   comparé par fuzzing dans `tests/test_feasibility.py` (le validateur fait foi).
 
-Les 5 critères (toujours dans cet ordre) : `teacher_presence_days`,
-`teacher_idle_slots`, `teacher_load_range`, `supervisor_group_breaks`,
-`distinct_jury_pairs`.
+## 5. Valeur calculée par le modèle / valeur recalculée par le validateur
 
-Approche : recherche guidée par une **somme pondérée normalisée** (poids
-explicites dans `configs/default.json`, normalisation `critère /
-max(1, valeur_glouton)`), **départage lexicographique** à score égal, et
-présentation du **vecteur complet** dans tous les résultats. La pénalité
-d'infaisabilité est interne à la recherche ; seules des solutions valides sont
-exportées. Sensibilité : 2–3 jeux de poids (`configs/tuning.json`), comparés en
-annexe si le temps le permet.
-
-## 5. Taille et complexité
-
-- petites : 23–38 séances ; moyennes : 77–107 ; grandes : 192–252 séances,
-  55–63 enseignants, 7–8 salles — permettant de justifier le choix d'une
-  métaheuristique avec structures incrémentales et un budget de 60 s.
-- difficultés combinatoires : couplage jury/horloge (couple choisi une fois,
-  posé deux fois), plusieurs disponibilités (~0.66 par densité) et plafonds
-  journaliers rendent le placement au plus tôt insuffisant seul.
-
-## 6. Lien avec le code
-
-- Contraintes → `src/feasibility.py` (états + vérifications rapides).
-- Métriques → `src/metrics.py` (égalité stricte avec le validateur).
-- Décisions → `src/greedy.py` (référence) et `src/local_search.py` (optimisation).
+`metrics.compute_metrics` (recalcul complet) et `State.metrics()` (incrémental) doivent être
+**strictement égaux** à `validator.compute_metrics` sur toute solution valide ; c'est testé dans
+`tests/test_metrics.py`. Pour les résultats finaux, seules les métriques du validateur sont
+reportées ; les valeurs du modèle servent à guider la recherche.
