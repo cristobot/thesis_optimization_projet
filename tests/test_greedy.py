@@ -36,6 +36,17 @@ class GreedyTests(unittest.TestCase):
         self.assertEqual(solution["schema_version"], "4.0")
         return solution, report
 
+    def _solve(self, name, config=None):
+        from src.greedy import solve_greedy
+        from src.io import load_instance
+        from validator import validate_solution
+
+        instance = load_instance(ROOT / "data" / f"{name}.json")
+        solution = solve_greedy(instance, config or self.config)
+        report = validate_solution(instance, solution)
+        self.assertTrue(report["valid"], report["errors"])
+        return solution, report
+
     def test_demo_valid(self):
         solution, report = self._assert_valid_solution(self.demo)
         self.assertEqual(len(solution["sessions"]), 5)

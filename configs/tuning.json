@@ -1,26 +1,195 @@
 {
-  "_comment": "Essais de réglage (P4). Ces valeurs ne servent PAS à la campagne finale : elles permettent de choisir les paramètres puis de documenter comment ils ont été choisis (distinguer réglage vs résultats finaux).",
+  "_comment": "Essais de réglage (P4). Ces valeurs ne servent PAS à la campagne finale : elles permettent de choisir les paramètres puis de documenter comment ils ont été choisis (distinguer réglage vs résultats finaux). Les profils ci-dessous ne modifient que le bloc 'lns' (et éventuellement 'objective') ; le reste de la config vient de configs/default.json.",
   "tuning_runs": [
     {
       "id": "tuning-01",
       "date": null,
       "objective": {
         "normalization": "reference_greedy",
+        "normalization_floor": 1,
         "weights": {
           "teacher_presence_days": 0.3,
           "teacher_idle_slots": 0.3,
           "teacher_load_range": 0.2,
           "supervisor_group_breaks": 0.1,
           "distinct_jury_pairs": 0.1
-        }
+        },
+        "tie_break_order": [
+          "teacher_presence_days",
+          "teacher_idle_slots",
+          "teacher_load_range",
+          "supervisor_group_breaks",
+          "distinct_jury_pairs"
+        ]
       },
       "lns": {
         "destroy_fraction": [0.05, 0.1, 0.15],
+        "targeted_destroy_probability": 0.25,
+        "acceptance": "simulated_annealing",
         "initial_temperature": 1.0,
-        "cooling_rate": 0.95
+        "final_temperature": 0.001,
+        "cooling_rate": 0.95,
+        "reheat_factor": 0.5,
+        "max_iterations": null,
+        "neighborhoods": {
+          "destroy_repair": 0.55,
+          "relocate": 0.15,
+          "room": 0.1,
+          "jury": 0.1,
+          "swap": 0.1
+        }
       },
       "instances": ["small_01", "small_02", "small_03"],
       "seeds": [0, 1, 2],
+      "result_summary": null
+    },
+    {
+      "id": "tuning-02",
+      "date": null,
+      "_comment": "Sensibilité : destruction plus large et plus de recuit, pour vérifier le compromis exploration/intensification sur petites et moyennes instances.",
+      "objective": {
+        "normalization": "reference_greedy",
+        "normalization_floor": 1,
+        "weights": {
+          "teacher_presence_days": 0.25,
+          "teacher_idle_slots": 0.35,
+          "teacher_load_range": 0.2,
+          "supervisor_group_breaks": 0.1,
+          "distinct_jury_pairs": 0.1
+        }
+      },
+      "lns": {
+        "destroy_fraction": [0.1, 0.2, 0.3],
+        "targeted_destroy_probability": 0.35,
+        "acceptance": "simulated_annealing",
+        "initial_temperature": 0.5,
+        "final_temperature": 0.0001,
+        "cooling_rate": 0.99,
+        "reheat_factor": 0.5,
+        "max_iterations": null,
+        "neighborhoods": {
+          "destroy_repair": 0.4,
+          "relocate": 0.2,
+          "room": 0.1,
+          "jury": 0.15,
+          "swap": 0.15
+        }
+      },
+      "instances": ["small_01", "medium_01"],
+      "seeds": [0, 1, 2],
+      "result_summary": null
+    },
+        {
+      "id": "tuning-03",
+      "date": null,
+      "_comment": "Température adaptée à l'échelle du score normalisé (deltas typiques 0.003-0.03).",
+      "lns": {
+        "destroy_fraction": [0.05, 0.1],
+        "targeted_destroy_probability": 0.25,
+        "initial_temperature": 0.01,
+        "final_temperature": 0.0003,
+        "max_iterations": null,
+        "neighborhoods": {
+          "destroy_repair": 0.5,
+          "relocate": 0.2,
+          "room": 0.1,
+          "jury": 0.15,
+          "swap": 0.05
+        }
+      },
+      "instances": ["small_01", "medium_01", "large_01"],
+      "seeds": [100, 101, 102],
+      "result_summary": null
+    },
+    {
+      "id": "tuning-04",
+      "date": null,
+      "_comment": "Variante plus froide.",
+      "lns": {
+        "destroy_fraction": [0.05, 0.1],
+        "targeted_destroy_probability": 0.25,
+        "initial_temperature": 0.003,
+        "final_temperature": 0.0001,
+        "max_iterations": null,
+        "neighborhoods": {
+          "destroy_repair": 0.5,
+          "relocate": 0.2,
+          "room": 0.1,
+          "jury": 0.15,
+          "swap": 0.05
+        }
+      },
+      "instances": ["small_01", "medium_01", "large_01"],
+      "seeds": [100, 101, 102],
+      "result_summary": null
+    }, 
+        {
+      "id": "tuning-05",
+      "date": null,
+      "_comment": "Plus froid + destruction plafonnée pour accélérer la réparation sur les grandes instances.",
+      "lns": {
+        "destroy_fraction": [0.03, 0.06, 0.1],
+        "max_destroy_students": 6,
+        "targeted_destroy_probability": 0.25,
+        "initial_temperature": 0.003,
+        "final_temperature": 0.0001,
+        "max_iterations": null,
+        "neighborhoods": {
+          "destroy_repair": 0.5,
+          "relocate": 0.25,
+          "room": 0.1,
+          "jury": 0.13,
+          "swap": 0.02
+        }
+      },
+      "instances": ["small_01", "medium_01", "large_01"],
+      "seeds": [100, 101, 102],
+      "result_summary": null
+    },
+        {
+      "id": "tuning-06",
+      "date": null,
+      "_comment": "tuning-05 avec température plus froide uniquement.",
+      "lns": {
+        "destroy_fraction": [0.03, 0.06, 0.1],
+        "max_destroy_students": 6,
+        "targeted_destroy_probability": 0.25,
+        "initial_temperature": 0.001,
+        "final_temperature": 0.00005,
+        "max_iterations": null,
+        "neighborhoods": {
+          "destroy_repair": 0.5,
+          "relocate": 0.25,
+          "room": 0.1,
+          "jury": 0.13,
+          "swap": 0.02
+        }
+      },
+      "instances": ["small_01", "medium_01", "large_01"],
+      "seeds": [100, 101, 102],
+      "result_summary": null
+    },
+    {
+      "id": "tuning-07",
+      "date": null,
+      "_comment": "tuning-05 avec plafond de destruction à 10 uniquement.",
+      "lns": {
+        "destroy_fraction": [0.03, 0.06, 0.1],
+        "max_destroy_students": 10,
+        "targeted_destroy_probability": 0.25,
+        "initial_temperature": 0.003,
+        "final_temperature": 0.0001,
+        "max_iterations": null,
+        "neighborhoods": {
+          "destroy_repair": 0.5,
+          "relocate": 0.25,
+          "room": 0.1,
+          "jury": 0.13,
+          "swap": 0.02
+        }
+      },
+      "instances": ["small_01", "medium_01", "large_01"],
+      "seeds": [100, 101, 102],
       "result_summary": null
     }
   ]

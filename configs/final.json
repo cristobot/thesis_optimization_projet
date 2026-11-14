@@ -32,6 +32,31 @@
       "distinct_jury_pairs"
     ]
   },
+    "greedy": {
+    "order": "most_constrained_first",
+    "pair_order": "most_available_first",
+    "schedule_phase_first": "final",
+    "max_backtracks_per_student": 32,
+    "fallback_restarts": 8,
+    "fallback_seed": 0
+  },
+    "lns": {
+    "destroy_fraction": [0.05, 0.1],
+    "targeted_destroy_probability": 0.25,
+    "acceptance": "simulated_annealing",
+    "initial_temperature": 0.003,
+    "final_temperature": 0.0001,
+    "cooling_rate": 0.95,
+    "reheat_factor": 0.5,
+    "max_iterations": null,
+    "neighborhoods": {
+      "destroy_repair": 0.5,
+      "relocate": 0.2,
+      "room": 0.1,
+      "jury": 0.15,
+      "swap": 0.05
+    }
+  },
   "frozen": false,
   "frozen_at": null,
   "frozen_by": null,

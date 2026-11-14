@@ -15,13 +15,18 @@ Principe (aucune règle liée à un identifiant ou une instance précise) :
    couples coûteux en dernier recours ; l'ordre est indépendant des métiers ;
 4. placement au plus tôt compatible : jours dans l'ordre de la période,
    créneaux croissants, salles du moins chargée au plus chargée (finale) ;
+   les couples sont essayés du plus disponible au moins disponible, afin de
+   préserver les enseignants rares pour les étudiants contraints ;
    la phase placée en premier est pilotée par configs (schedule_phase_first) ;
 5. repli limité : on essaie au plus max_backtracks_per_student couples
    différents pour un étudiant (avec un plancher de robustesse
    MIN_REPAIR_ATTEMPTS) ; au-delà, échec explicite (RuntimeError)
-   — jamais de sortie invalide.
+   — jamais de sortie invalide. Si la passe déterministe échoue, des passes
+   de secours mélangent l'ordre des étudiants et des couples (graines fixées,
+   donc reproductibles) ; la première solution validée par l'oracle est
+   retournée.
 
-Sortie : dict conforme au schéma v4 (instance_id + sessions, 7 champs)s,
+Sortie : dict conforme au schéma v4 (instance_id + sessions, 7 champs),
 séances triées par (jour, créneau, étudiant) pour une lecture stable.
 
 Helpers publics (place_student, precompute_jury_options, repair_order)
@@ -29,8 +34,11 @@ sont RÉUTILISÉS par la LNS de P4 (réparation gloutonne) : pas de copie.
 """
 from __future__ import annotations
 
+import random
+
 from src.feasibility import SCHEMA_VERSION, State, can_place, place, unplace
 from src.model import build_model
+from validator import validate_solution
 
 
 def precompute_jury_options(model) -> dict[str, list[tuple[str, str]]]:
@@ -51,7 +59,8 @@ def precompute_jury_options(model) -> dict[str, list[tuple[str, str]]]:
 MIN_REPAIR_ATTEMPTS = 50
 
 
-def _pair_order(state: State, model, pairs: list[tuple[str, str]]) -> list[tuple[str, str]]:
+def _pair_order(state: State, model, pairs: list[tuple[str, str]],
+                kind: str = "most_available_first") -> list[tuple[str, str]]:
     """Ordre d'essai des couples pour un étudiant : charge finale croissante.
 
     Score = Σ sur (président, examinateur) de
@@ -59,6 +68,10 @@ def _pair_order(state: State, model, pairs: list[tuple[str, str]]) -> list[tuple
     Les couples les moins chargés passent en premier, ce qui répartit la
     pression sur les enseignants et évite de saturer les plus sollicités.
     Départage lexicographique, donc entièrement déterministe.
+
+    ``kind`` accepte ``most_available_first`` (défaut), ``most_loaded_first``
+    et ``lexicographic``. Toute autre valeur retombe sur le comportement par
+    défaut : aucun réglage ne peut rendre le glouton non déterministe.
     """
     final_days = sorted(model.final_days)
     days_count = max(1, len(final_days))
@@ -71,6 +84,10 @@ def _pair_order(state: State, model, pairs: list[tuple[str, str]]) -> list[tuple
             ratio += load / capacity
         return (ratio, pair)
 
+    if kind == "most_loaded_first":
+        return sorted(pairs, key=score, reverse=True)
+    if kind == "lexicographic":
+        return sorted(pairs)
     return sorted(pairs, key=score)
 
 
@@ -171,33 +188,89 @@ def _earliest_session(state: State, model, student_id: str, phase: str,
     return None
 
 
+def _attempt_greedy(
+    model,
+    order: list[str],
+    options: dict[str, list[tuple[str, str]]],
+    phase_first: str,
+    max_backtracks: int,
+    pair_order_kind: str,
+    pair_rng: random.Random | None,
+) -> list[dict] | None:
+    """Une passe gloutonne complète ; ``None`` dès qu'un étudiant échoue.
+
+    ``pair_rng`` non nul => passe de secours : l'ordre des couples est mélangé
+    (après tirage), ce qui reste reproductible puisque la graine est fixée.
+    """
+    state = State(model)
+    for sid in order:
+        pairs = list(options[sid])
+        if pair_rng is None:
+            pairs = _pair_order(state, model, pairs, kind=pair_order_kind)
+        else:
+            pair_rng.shuffle(pairs)
+        placed = place_student(
+            state, model, sid, pairs,
+            phase_first=phase_first,
+            max_backtracks=max_backtracks,
+        )
+        if placed is None:
+            return None
+
+    return sorted(
+        (dict(session) for session in state.sessions.values()),
+        key=lambda s: (s["day"], s["slot"], s["student_id"]),
+    )
+
+
 def solve_greedy(instance: dict, config: dict) -> dict:
     """Construire un planning valide par procédure gloutonne déterministe."""
+    config = config or {}
     model = build_model(instance)
-    state = State(model)
     options = precompute_jury_options(model)
-    gcfg = (config or {}).get("greedy", {})
+    gcfg = config.get("greedy", {}) or {}
+
     phase_first = gcfg.get("schedule_phase_first", "predefence")
     configured = int(gcfg.get("max_backtracks_per_student", MIN_REPAIR_ATTEMPTS))
     max_backtracks = max(MIN_REPAIR_ATTEMPTS, configured)
+    pair_order_kind = gcfg.get("pair_order", "most_available_first")
+    fallback_restarts = max(0, int(gcfg.get("fallback_restarts", 8)))
+    fallback_seed = int(gcfg.get("fallback_seed", 0))
 
-    for sid in repair_order(model):
-        ordered_pairs = _pair_order(state, model, options[sid])
-        placed = place_student(state, model, sid, ordered_pairs,
-                               phase_first=phase_first,
-                               max_backtracks=max_backtracks)
-        if placed is None:
-            raise RuntimeError(
-                f"glouton : impossible de placer l'étudiant {sid!r} "
-                f"({len(options[sid])} couples admissibles, replis épuisés)"
-            )
+    base_order = repair_order(model)
+    attempts: list[tuple[list[str], random.Random | None]] = [(base_order, None)]
+    for restart in range(fallback_restarts):
+        rng = random.Random(fallback_seed + restart)
+        order = list(base_order)
+        rng.shuffle(order)
+        attempts.append((order, rng))
 
-    sessions = sorted(
-        state.sessions.values(),
-        key=lambda s: (s["day"], s["slot"], s["student_id"]),
+    last_errors: list[str] = []
+    for order, pair_rng in attempts:
+        sessions = _attempt_greedy(
+            model,
+            order,
+            options,
+            phase_first,
+            max_backtracks,
+            pair_order_kind,
+            pair_rng,
+        )
+        if sessions is None:
+            last_errors = ["aucune passe gloutonne n'a pu placer tous les étudiants"]
+            continue
+        solution = {
+            "schema_version": SCHEMA_VERSION,
+            "instance_id": model.instance_id,
+            "sessions": sessions,
+        }
+        report = validate_solution(instance, solution)
+        if report["valid"]:
+            return solution
+        last_errors = list(report["errors"])
+
+    raise RuntimeError(
+        "glouton : aucune solution valide trouvée après "
+        f"{len(attempts)} passe(s) ; dernières erreurs : "
+        + ("; ".join(last_errors[:5]) if last_errors else "inconnues")
     )
-    return {
-        "schema_version": SCHEMA_VERSION,
-        "instance_id": model.instance_id,
-        "sessions": sessions,
-    }
