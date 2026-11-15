@@ -202,6 +202,20 @@ registre chronologique, sans suppression (on retire rien, on complète).
   (cumul multi-journées vs par journée) — l'oracle `validator.py` reste
   la référence, à mentionner si capture d'écran au rapport.
 
+- **PLANNINGS COMMENTÉS (livrable §117)** : `rapport/plannings_commentes.md`
+  rédigé — méthode (outil du chargé + convertisseur, légende de frise,
+  oracle fait foi, nuance $f_4$), puis small_01 / medium_01 / large_01 :
+  contexte, tableau de métriques de l'oracle glouton vs meilleure graine
+  LNS, emplacements de captures `[INSÉRER CAPTURE n]` (8 slots, à prendre
+  sur la plateforme), commentaires en 3 temps (observation → mécanisme →
+  métrique/compromis) et synthèse. Faits saillants : small_01 LNS
+  regroupe TOUTES les présoutenances sur le jour 0 et les finales sur
+  3 jours (attente 28→0, ruptures 10→1, binômes 11→9, score 0,491) ;
+  medium_01 abandonne le jour 7 (attente 69→8, ruptures 36→10, binômes
+  22→24) ; large_01 tient les 5 jours de finale mais éradique l'essentiel
+  des temps creux (224→38, ruptures 108→68, binômes 81→92). Renvoi
+  « Annexe D » ajouté au rapport.
+
 ## (prochaine entrée à dater)
 
 -

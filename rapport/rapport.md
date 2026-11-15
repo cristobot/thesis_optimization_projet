@@ -166,3 +166,4 @@ La reproduction intégrale de nos résultats repose sur des commandes standardis
 * **Annexe A :** Matrice de correspondance contraintes / modèle / validateur (`docs/matrice_contraintes.md`).
 * **Annexe B :** Notice d'exécution et de reproduction pas-à-pas (`docs/notice_reproduction.md`).
 * **Annexe C :** Fiche descriptive de la machine de référence (`results/environment/machine_courante.json`).
+* **Annexe D :** Plannings commentés (glouton vs LNS sur `small_01`, `medium_01`, `large_01`, visualisés avec l'outil du chargé) — `rapport/plannings_commentes.md`.
