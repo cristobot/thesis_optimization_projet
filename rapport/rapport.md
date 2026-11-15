@@ -75,18 +75,51 @@ Les résultats sont compilés automatiquement via le script d'analyse `scripts/a
 ### 6.1 Taux de faisabilité et validité
 Le premier indicateur d'efficacité est le pourcentage d'instances pour lesquelles une solution valide (approuvée par `validator.py`) a été découverte dans le temps imparti.
 
-*Tableau 1 : Synthèse du taux de validité par taille d'instance*
+*Tableau 1 : Synthèse du taux de validité par taille d'instance — campagne officielle `campaign-v1` (180 runs, config gelée `configs/final.json`, machine de référence `Kaminari-Jan`)*
 | Méthode | Catégorie | Instances testées | Solutions valides | Taux de succès | Médiane temps total (s) |
 |:---|:---|:---:|:---:|:---:|:---:|
-| **Greedy** | Small | 10 | *Résultats campagne* | *%* | *s* |
-| **Greedy** | Medium | 10 | *Résultats campagne* | *%* | *s* |
-| **Greedy** | Large | 10 | *Résultats campagne* | *%* | *s* |
-| **LNS** | Small | 50 (5 graines) | *Résultats campagne* | *%* | *s* |
-| **LNS** | Medium | 50 (5 graines) | *Résultats campagne* | *%* | *s* |
-| **LNS** | Large | 50 (5 graines) | *Résultats campagne* | *%* | *s* |
+| **Greedy** | Small | 10 | 10 | **100 %** | 0,011 |
+| **Greedy** | Medium | 10 | 10 | **100 %** | 0,070 |
+| **Greedy** | Large | 10 | 10 | **100 %** | 0,387 |
+| **LNS** | Small | 50 (5 graines) | 50 | **100 %** | 60,002 |
+| **LNS** | Medium | 50 (5 graines) | 50 | **100 %** | 60,006 |
+| **LNS** | Large | 50 (5 graines) | 50 | **100 %** | 60,017 |
+
+![Taux de validité par méthode et taille d'instance](../results/figures/taux_validite.png)
+
+**Lecture du tableau.** Les 180 runs de la campagne ont abouti avec le statut `ok` (aucun `timeout`, `error`, `invalid` ni `no_solution`) : le **taux de validité est de 100 % pour les deux méthodes, sur les trois tailles**. Le glouton déterministe répond en 11 à 387 ms selon la taille ; la LNS consomme le budget mural complet (~60 s) conformément au protocole, chaque seconde de recherche étant mise à profit pour améliorer le planning. Chaque solution exportée a été **validée par l'oracle `validator.py` avant archivage**, et une revalidation exhaustive indépendante (`scripts/validate_all.py`) a confirmé **211/211 solutions valides avec 0 divergence** entre les métriques de l'oracle et celles de `src/metrics.py` — la chaîne de preuve solution → oracle → CSV → analyse est donc complète.
 
 ### 6.2 Analyse comparative des 5 métriques
-Sur l'ensemble des instances où les deux approches fournissent un planning admissible, nous mesurons l'évolution des cinq métriques (médiane et étendue interquartile).
+Sur l'ensemble des instances où les deux approches fournissent un planning admissible (les 30, ici), nous comparons les médianes des cinq métriques par taille (agrégation par run), puis la **comparaison appariée instance par instance** (pour chaque instance : médiane des 5 graines LNS contre l'exécution gloutonne), qui est l'agrégation privilégiée car elle neutralise les différences de difficulté entre instances.
+
+*Tableau 2 : Médianes des 5 métriques par méthode et taille (ordre imposé du sujet, toutes à minimiser)*
+| Méthode | Taille | $f_1$ Présence (j) | $f_2$ Attente (créneaux) | $f_3$ Écart charge | $f_4$ Ruptures | $f_5$ Binômes |
+|:---|:---|:---:|:---:|:---:|:---:|:---:|
+| Greedy | Small | 45,5 | 26,0 | 5,0 | 14,5 | 13,0 |
+| **LNS** | Small | **40,0** | **0,0** | **4,0** | **5,0** | **10,0** |
+| Greedy | Medium | 121,5 | 79,0 | 7,0 | 46,5 | 33,5 |
+| **LNS** | Medium | **101,5** | **7,0** | **5,0** | **23,0** | 37,5 ⚠️ |
+| Greedy | Large | 268,5 | 227,5 | 10,0 | 122,5 | 78,5 |
+| **LNS** | Large | **253,0** | **38,0** | **8,5** | **80,5** | 99,5 ⚠️ |
+
+*Tableau 3 : Comparaison appariée — réduction médiane (%) par rapport au glouton, calculée instance par instance (30 instances ; négatif = LNS améliore)*
+| Critère | Small (10) | Medium (10) | Large (10) | Tous (30) |
+|:---|:---:|:---:|:---:|:---:|
+| $f_1$ Présence | −15,2 % | −10,7 % | −6,3 % | **−9,5 %** |
+| $f_2$ Attente | −100,0 % | −91,5 % | −82,5 % | **−91,1 %** |
+| $f_3$ Écart charge | −10,0 % | −15,5 % | −8,4 % | **−11,8 %** |
+| $f_4$ Ruptures | −61,8 % | −48,6 % | −36,3 % | **−47,0 %** |
+| $f_5$ Binômes | **−19,8 %** | +13,7 % | +28,0 % | **−11,9 %** |
+
+*Tableau 4 : Score pondéré normalisé (poids 0,30/0,30/0,20/0,10/0,10, référence = glouton de l'instance ; score glouton = 1,000 par construction)*
+| Taille | LNS — médiane des 5 graines | Gain | LNS — meilleure graine | Gain |
+|:---|:---:|:---:|:---:|:---:|
+| Small | 0,535 | **−46,5 %** | 0,510 | −49,0 % |
+| Medium | 0,610 | **−39,0 %** | 0,586 | −41,4 % |
+| Large | 0,696 | **−30,4 %** | 0,682 | −31,8 % |
+| **Tous** | **0,616** | **−38,4 %** | **0,590** | **−41,0 %** |
+
+**Lecture des tableaux.** La LNS **gagne sur les 30 instances (30/30)** au score pondéré, sans égalité ni défaite, pour un gain médian de **−38,4 %** (toutes graines) à **−41,0 %** (meilleure graine). Deux critères sont quasi éradiqués : l'**attente des enseignants ($f_2$), divisée par 5 à annulée** (le glouton disperse les séances, la LNS les regroupe), et les **ruptures de groupes ($f_4$), divisées par ~2**. Le seul recul, sur medium et large, concerne les **binômes de jury ($f_5$)** : la LNS y sacrifie volontairement ce critère de poids faible (0,10) pour acheter les gains massifs sur les critères de poids 0,30 — ce compromis est analysé en §7.
 
 ---
 
@@ -95,12 +128,16 @@ Sur l'ensemble des instances où les deux approches fournissent un planning admi
 1. **Compromis entre critères organisationnels :**
    * La minimisation conjointe des jours de présence ($f_1$) et des créneaux d'attente ($f_2$) tend naturellement à concentrer les soutenances sur des journées denses. Cette concentration peut entrer en tension avec l'équilibrage de charge ($f_3$), car les enseignants les plus disponibles ou habilités sur plusieurs domaines sont plus fortement sollicités.
    * Le regroupement des étudiants d'un même encadrant ($f_4$) nécessite de synchroniser les créneaux avec des présidents et examinateurs compatibles, ce qui limite parfois la réduction des binômes de jury distincts ($f_5$).
+   * **Observée sur nos données** : le recul des binômes sur medium (+13,7 %) et large (+28,0 %) est la contrepartie directe des gains sur l'attente (−91,5 % / −82,5 %) et les ruptures (−48,6 % / −36,3 %). Avec sa pondération de 0,10 (contre 0,30 pour $f_2$ et $f_4$), le critère $f_5$ agit de fait comme **variable d'ajustement** de la somme pondérée : à normalisation égale, une réduction relative de l'attente pèse trois fois plus qu'une dégradation identique des binômes. C'est un arbitrage **choisi** (pas un défaut) : une hausse du poids de $f_5$ améliorerait ce critère, mais au prix des gains sur $f_2$/$f_4$. Noter que le bilan global de $f_5$ reste favorable (−11,9 %), porté par le −19,8 % des petites instances.
 2. **Coût de calcul et passage à l'échelle :**
-   * Le glouton fournit une solution en une fraction de seconde sur les petites instances, mais devient sensible aux blocages sur les configurations fortement saturées en soutenances finales.
-   * La LNS tire pleinement parti du budget de 60 secondes pour explorer l'espace des voisinages et améliorer significativement la qualité globale du planning.
+   * Le glouton fournit une solution en une fraction de seconde (0,011 à 0,387 s selon la taille — **3 à 4 ordres de grandeur moins cher**), mais son ordre de placement figé laisse sur la table des améliorations structurelles : sur nos 30 instances, il laisse une attente médiane de 26 à 227 créneaux.
+   * La LNS tire pleinement parti du budget de 60 secondes pour explorer l'espace des voisinages : le gain au score pondéré **décroît avec la taille** (−46,5 % sur small, −39,0 % sur medium, −30,4 % sur large), ce qui est cohérent — l'espace de recherche croît avec le nombre de décisions, et 60 s fixes y achèvent relativement moins d'itérations. Inversement, la marge absolue restante (38 créneaux d'attente résiduels sur large) y est la plus grande : un budget croissant avec la taille est une piste naturelle.
+   * Le rapport médiane/meilleure graine (−38,4 % vs −41,0 %) montre une **variance inter-graines modérée** : la LNS est robuste au tirage aléatoire, l'écart entre les 5 graines étant de quelques points de score. En contexte réel, retenir la meilleure de quelques exécutions (best-of-5) est un mode d'emploi légitime et immédiat.
 3. **Limites méthodologiques :**
-   * L'approche métaheuristique ne fournit aucun certificat d'optimalité absolue.
-   * Un statut `no_solution` à l'issue des 60 secondes traduit l'échec de la recherche heuristique dans le budget imparti et non une preuve formelle d'irréalisabilité de l'instance.
+   * L'approche métaheuristique ne fournit aucun certificat d'optimalité absolue : nos −38 à −41 % mesurent la distance au glouton, pas à l'optimum (des bornes inférieures, par exemple via CP-SAT, permettraient de la situer — piste non exploitée).
+   * Un statut `no_solution` à l'issue des 60 secondes traduirait l'échec de la recherche heuristique dans le budget imparti et non une preuve formelle d'irréalisabilité de l'instance. (Sur la campagne officielle, ce cas ne s'est jamais produit : 180 × `ok`.)
+   * La comparaison repose sur une machine unique (`Kaminari-Jan`) et un jeu de 30 instances : les pourcentages sont valables pour ce couple jeu d'essai/matériel ; les temps muraux de la LNS dépendent sensiblement du CPU.
+   * **Pistes non exploitées** (identifiées, hors budget du projet) : re-calibrage des hyperparamètres LNS (température, fractions de destruction, mix des 5 voisinages) ; opérateur de voisinage dédié à la réutilisation de binômes ; augmentation du poids de $f_5$ ; troisième méthode exacte (CP-SAT) pour disposer de bornes d'optimalité.
 
 ---
 
@@ -109,7 +146,7 @@ Sur l'ensemble des instances où les deux approches fournissent un planning admi
 La reproduction intégrale de nos résultats repose sur des commandes standardisées et automatisées :
 1. **Validation unitaire :** `python -m unittest discover -s tests -v`
 2. **Exécution instrumentée isolée :** `python scripts/run_one.py --instance data/small_01.json --method greedy`
-3. **Campagne complète :** `python scripts/run_campaign.py --config configs/default.json`
+3. **Campagne complète :** `python scripts/run_campaign.py --config configs/final.json` (config gelée, tag `campaign-v1`)
 4. **Revalidation exhaustive :** `python scripts/validate_all.py`
 5. **Génération des statistiques et graphiques :** `python scripts/analyze.py`
 

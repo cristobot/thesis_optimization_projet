@@ -152,6 +152,38 @@ registre chronologique, sans suppression (on retire rien, on complète).
   la campagne officielle est lancée manuellement par P1 juste après
   (reprise idempotente en cas d'interruption).
 
+## 2026-11-15 — P1 (J.-M. Ahouandjinou)
+
+- **CAMPAGNE OFFICIELLE `campaign-v1` EXÉCUTÉE AVEC SUCCÈS** (lancée
+  manuellement par P1 sur `Kaminari-Jan`, conformément au gel) :
+  **180/180 runs, tous `ok`, tous valides** (30 × glouton déterministe +
+  30 × LNS × graines 0–4). Budget mural 60 s respecté (60,002–60,017 s) ;
+  reprise idempotente non déclenchée (aucune interruption). Vérification
+  express à la 5ᵉ minute : en-tête CSV conforme, décomposition
+  build/search correcte, `campaign_host: Kaminari-Jan` + commit gelé
+  `17bdad9` au manifeste, reproductibilité glouton (44/28/3/10/11 sur
+  small_01, identique à la baseline exploratoire), stochastique sain
+  (résultats distincts par graine). Résultats commités + pushés par P1
+  (365 fichiers sous `results/`).
+- **REVALIDATION EXHAUSTIVE (`validate_all.py`)** : **211/211 solutions
+  valides, 0 divergence** entre l'oracle et `src/metrics.py` — convergence
+  totale des deux implémentations, chaîne de preuve
+  solution → oracle → CSV → analyse complète.
+- **ANALYSE (`analyze.py`)** : `results/figures/summary_table.md` +
+  `taux_validite.png`. Validité 100 % partout ; médianes temps
+  glouton 0,011/0,070/0,387 s vs LNS ≈ 60 s. Comparaison appariée
+  (30 instances, médiane des 5 graines LNS) : **LNS gagne 30/30** au score
+  pondéré (0.30/0.30/0.20/0.10/0.10, ref glouton) — gain médian
+  **−38,4 %** (meilleure graine −41,0 %) ; par taille −46,5/−39,0/−30,4 % ;
+  par critère : attente −91,1 %, ruptures −47,0 %, présence −9,5 %,
+  écart −11,8 %, binômes −11,9 % (recul medium +13,7 %, large +28,0 % =
+  compromis de pondération assumé, $f_5$ = variable d'ajustement poids 0.10).
+- **RAPPORT** : §6.1 (tableau validité + figure + paragraphe oracle),
+  §6.2 (4 tableaux : médianes par taille, appariée, score pondéré, lecture),
+  §7 enrichi (compromis chiffré, coût calcul/décroissance du gain avec la
+  taille, médiane vs meilleure graine, limites + pistes non exploitées),
+  §8 corrigé (commande campagne → `configs/final.json`).
+
 ## (prochaine entrée à dater)
 
 -
