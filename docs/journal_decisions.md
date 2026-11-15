@@ -216,6 +216,33 @@ registre chronologique, sans suppression (on retire rien, on complète).
   des temps creux (224→38, ruptures 108→68, binômes 81→92). Renvoi
   « Annexe D » ajouté au rapport.
 
+- **TUNING LNS EXPLORATOIRE (exécuté par P1, `scripts/tune_lns.py --time 60`,
+  profils 03–07, `results/tuning/` — aucune écriture hors
+  `results/tuning/`)** : **découverte clé — les paramètres LNS de
+  `default.json`/`final.json` sont identiques au profil `tuning-04`** de la
+  grille. Verdict : **aucun profil ne domine la configuration officielle** ;
+  seuls écarts nets = dégradations (tuning-03 trop chaud : medium +6 %,
+  large +4 % ; tuning-06 trop froid : small +4 %). Écarts favorables ≤ 2 %
+  = même ordre que le bruit inter-graines (tuning-04, paramètres
+  identiques à la campagne, graines 100-102 vs 0-4 : médianes différant
+  de ±0,01). Observation : température optimale apparente dépend de la
+  taille (profils froids marginalement meilleurs sur large, dans le
+  bruit). **DÉCISION : PAS de campaign-v2** — `campaign-v1` reste la
+  campagne officielle ; le tuning est documenté au §7 du rapport
+  (exploration étiquetée exploratoire) et les `result_summary` de
+  `configs/tuning.json` (03–07) sont remplis.
+
+- **NOTICE DE VISUALISATION (`docs/notice_visualisation.md`, P1)** : guide
+  pas à pas pour l'équipe (et le rapport, Annexe E) — récupération des
+  fichiers, conversion 4.0 → 3.0 (cas A : 9 fichiers `.viz.json` déjà
+  commités pour small_01/medium_01/large_01 ; cas B : conversion de
+  n'importe quelle instance + glouton + 5 graines LNS via le
+  convertisseur), chargement sur la plateforme (ordre instance →
+  solution, filtre « Toutes les journées »), lecture de la frise, points
+  d'honnêteté (oracle fait foi, agrégation $f_4$ différente) et
+  dépannage express. Renvois ajoutés aux plannings commentés et aux
+  annexes du rapport.
+
 ## (prochaine entrée à dater)
 
 -

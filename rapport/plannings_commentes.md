@@ -2,6 +2,8 @@
 
 **Livrable associé au sujet (§117).** Ce document présente, pour trois instances représentatives (une par taille), le planning produit par la méthode de référence gloutonne et par la méthode d'optimisation LNS, avec une lecture guidée : ce que l'on voit, pourquoi, ce que cela vaut et à quel prix.
 
+> 📄 **Procédure complète pour visualiser les solutions chez soi** (conversion, chargement, dépannage) : voir `docs/notice_visualisation.md`.
+
 ## Méthode et mode d'emploi
 
 Les plannings sont visualisés avec l'**outil du chargé** (https://ratheil.info/outils/soutenances/), qui traite les fichiers **100 % localement** dans le navigateur (aucun téléversement). Nos fichiers officiels étant au schéma 4.0, ils ont été convertis au schéma 3.0 attendu par l'outil via `scripts/convert_to_visualizer.py` (deux retouches d'emballage : `schema_version` et le champ `capacity: 4` sur chaque salle, absent du modèle v4 et sans contrainte équivalente ; les données passent à l'identique). Sur la plateforme : charger **1) l'instance**, puis **2) la solution** ; régler le filtre **« Journée » sur « Toutes les journées »** pour voir le planning entier.

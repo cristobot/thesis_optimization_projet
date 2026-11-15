@@ -99,7 +99,7 @@
       },
       "instances": ["small_01", "medium_01", "large_01"],
       "seeds": [100, 101, 102],
-      "result_summary": null
+      "result_summary": "60 s, 3 graines (100-102) : médianes small 0,5088 / medium 0,6485 / large 0,7122 — nettement dégradé sur medium et large (température trop chaude pour l'échelle du score)."
     },
     {
       "id": "tuning-04",
@@ -119,10 +119,8 @@
           "swap": 0.05
         }
       },
-      "instances": ["small_01", "medium_01", "large_01"],
-      "seeds": [100, 101, 102],
-      "result_summary": null
-    }, 
+      "result_summary": "60 s, 3 graines (100-102) : médianes small 0,4952 / medium 0,5807 / large 0,6843. Paramètres IDENTIQUES à la configuration officielle (default.json/final.json) : les écarts avec la campagne (graines 0-4 : 0,505/0,590/0,675) mesurent donc le bruit inter-graines (≈ ±0,01 de score)."
+    },
         {
       "id": "tuning-05",
       "date": null,
@@ -142,9 +140,7 @@
           "swap": 0.02
         }
       },
-      "instances": ["small_01", "medium_01", "large_01"],
-      "seeds": [100, 101, 102],
-      "result_summary": null
+      "result_summary": "60 s, 3 graines (100-102) : médianes small 0,5079 / medium 0,5994 / large 0,6712 — ≈ configuration officielle partout (écarts dans le bruit), très légèrement mieux sur large (−0,4 %) mais au prix d'une légère dégradation sur medium."
     },
         {
       "id": "tuning-06",
@@ -167,7 +163,7 @@
       },
       "instances": ["small_01", "medium_01", "large_01"],
       "seeds": [100, 101, 102],
-      "result_summary": null
+      "result_summary": "60 s, 3 graines (100-102) : médianes small 0,5473 / medium 0,6052 / large 0,6689 — nettement dégradé sur small (+4,2 %, température trop froide), très légèrement mieux sur large (−0,9 %, dans le bruit). Suggère une température optimale dépendant de la taille."
     },
     {
       "id": "tuning-07",
@@ -190,7 +186,7 @@
       },
       "instances": ["small_01", "medium_01", "large_01"],
       "seeds": [100, 101, 102],
-      "result_summary": null
+      "result_summary": "60 s, 3 graines (100-102) : médianes small 0,5079 / medium 0,5821 / large 0,6752 — ≈ configuration officielle partout (écarts dans le bruit) ; medium légèrement mieux (−0,8 %) mais sans significativité."
     }
   ]
 }
