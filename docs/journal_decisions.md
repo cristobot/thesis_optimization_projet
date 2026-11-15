@@ -184,6 +184,24 @@ registre chronologique, sans suppression (on retire rien, on complète).
   taille, médiane vs meilleure graine, limites + pistes non exploitées),
   §8 corrigé (commande campagne → `configs/final.json`).
 
+- **VISUALISEUR (plan A relancé — convertisseur 4.0 → 3.0)** : code de
+  l'outil en ligne analysé (JS strict, 100 % local, aucun téléversement) :
+  il n'accepte que le schéma 3.0 et nos fichiers 4.0 n'en diffèrent que par
+  **deux points d'emballage** — `schema_version` et le champ `capacity`
+  (obligatoire en 3.0, absent du modèle v4, sans contrainte équivalente ;
+  effectif d'une finale = 4 constant, donc `capacity: 4` sur chaque salle
+  sans déformation). **`scripts/convert_to_visualizer.py` (P1) créé** :
+  convertit instance + solutions en `results/visualizer/*.viz.json` en
+  répliquant les mêmes contrôles structurels que la plateforme (clés
+  exacts, entiers stricts, unicité, périodes, références) et refuse
+  d'écrire un fichier qu'elle rejetterait ; le pack `data/` reste
+  inchangé. 9 fichiers générés (small_01, medium_01, large_01 ×
+  glouton + meilleure graine LNS : small s4 score 0,491, medium s0 0,581,
+  large s0 0,672). Point d'honnêteté noté : l'agrégation de $f_4$
+  (« Fragmentation encadreurs ») de l'outil diffère de la nôtre
+  (cumul multi-journées vs par journée) — l'oracle `validator.py` reste
+  la référence, à mentionner si capture d'écran au rapport.
+
 ## (prochaine entrée à dater)
 
 -
