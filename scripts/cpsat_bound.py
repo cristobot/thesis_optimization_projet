@@ -77,13 +77,21 @@ def _val(solver, var):
     return _m(solver, "value", "Value")(var)
 
 
+def _prop_or_call(solver, snake, camel):
+    """Propriete (API recente) ou methode (API historique) -> valeur."""
+    v = getattr(solver, snake, None)
+    if v is None:
+        return getattr(solver, camel)()
+    return v() if callable(v) else v
+
+
 def _bound(solver):
     """Meilleure borne inferieure (toutes versions d'ortools)."""
-    return _m(solver, "best_objective_bound", "BestObjectiveBound")()
+    return _prop_or_call(solver, "best_objective_bound", "BestObjectiveBound")
 
 
 def _obj_value(solver):
-    return _m(solver, "objective_value", "ObjectiveValue")()
+    return _prop_or_call(solver, "objective_value", "ObjectiveValue")
 
 
 def _solver_num_workers(params, n):
@@ -103,7 +111,11 @@ def build_cp_model(mv, instance, ref_metrics, config):
     utiles a l'extraction et au controle.
     """
     mdl = cp_model.CpModel()
-    nb, ni = _m(mdl, "new_bool_var", "NewBoolVar"), _m(mdl, "new_int_var", "NewIntVar")
+    nb = _m(mdl, "new_bool_var", "NewBoolVar")
+    _new_int_var = _m(mdl, "new_int_var", "NewIntVar")
+
+    def ni(name, lb, ub):  # wrapper : (nom, borne_basse, borne_haute) -> new_int_var(lb, ub, name)
+        return _new_int_var(lb, ub, name)
     add, eq1 = _m(mdl, "add", "Add"), _m(mdl, "add_exactly_one", "AddExactlyOne")
     maxeq, mineq = _m(mdl, "add_max_equality", "AddMaxEquality"), _m(mdl, "add_min_equality", "AddMinEquality")
 
@@ -185,7 +197,9 @@ def build_cp_model(mv, instance, ref_metrics, config):
             r_sup.setdefault((d, t, rid, sup_of[sid]), []).append(v)
         if terms:
             add(sum(terms) == y[(sid, FIN, d, t)])
-        # sinon : aucune salle dispo a ce creneau -> y force a 0 (somme vide == y)
+        else:
+            # aucune salle dispo a ce creneau : la finale y est interdite
+            add(y[(sid, FIN, d, t)] == 0)
 
     # -- 4. participations enseignant (president/examinateur + encadrant) ----
     w_slot = {}   # (d, t, tch) -> [vars]
@@ -461,17 +475,29 @@ def main(argv=None):
     build_s = time.perf_counter() - t0
     print(f"[build] modele construit en {build_s:.1f}s")
 
-    # warm start : le planning greedy comme point de depart
+    # warm start : le planning greedy comme point de depart.
+    # NB : z est partagee entre pre et finale (continuite par construction) ->
+    # deduplication OBLIGATOIRE : hint double => MODEL_INVALID cote solveur.
     add_hint = _m(mdl, "add_hint", "AddHint")
+    hinted = set()
+
+    def _hint(var, value=1):
+        name = getattr(var, "name", None)
+        if name is None:
+            name = var.Name()
+        if name not in hinted:
+            hinted.add(name)
+            add_hint(var, value)
+
     for s in greedy_sol["sessions"]:
         sid, phase, d, t = s["student_id"], s["phase"], s["day"], s["slot"]
         if (sid, phase, d, t) in V["y"]:
-            add_hint(V["y"][(sid, phase, d, t)], 1)
+            _hint(V["y"][(sid, phase, d, t)])
         pair = (s["president_id"], s["examiner_id"])
         if (sid, pair) in V["z"]:
-            add_hint(V["z"][(sid, pair)], 1)
+            _hint(V["z"][(sid, pair)])
         if phase == FIN and s["room_id"] and (sid, d, t, s["room_id"]) in V["r"]:
-            add_hint(V["r"][(sid, d, t, s["room_id"])], 1)
+            _hint(V["r"][(sid, d, t, s["room_id"])])
 
     # resolution
     solver = cp_model.CpSolver()
@@ -484,8 +510,7 @@ def main(argv=None):
         except AttributeError:
             pass
     status = solver.solve(mdl)
-    solve_s = _m(solver, "wall_time", "WallTime")() if callable(
-        _m(solver, "wall_time", "WallTime")) else _m(solver, "wall_time", "WallTime")
+    solve_s = _prop_or_call(solver, "wall_time", "WallTime")
 
     name = _m(solver, "status_name", "StatusName")(status)
     print(f"[solve] statut={name} en {solve_s:.1f}s")
@@ -547,7 +572,9 @@ def main(argv=None):
         "objective_weights_scaled": V["coeffs"],
         "gap_lns_best_vs_bound_pct": (
             round(100 * (lns_best - bound_score) / bound_score, 3)
-            if lns_best is not None and bound_score is not None and bound_score > 0 else None),
+            # le gap vs borne n'a de sens que si l'OPTIMALITE est prouvee ;
+            # avec une borne partielle il serait surestime (borne trop faible)
+            if status == cp_model.OPTIMAL and lns_best is not None and bound_score > 0 else None),
         "gap_lns_best_vs_cpsat_pct": (
             round(100 * (lns_best - cpsat_score) / cpsat_score, 3)
             if lns_best is not None and cpsat_score > 0 else None),
@@ -564,7 +591,11 @@ def main(argv=None):
         print(f"borne inferieure CP-SAT         : {bound_score:.6f}"
               + ("  (OPTIMALITE PROUVEE)" if status == cp_model.OPTIMAL else "  (borne partielle)"))
     if lns_best is not None and bound_score is not None and bound_score > 0:
-        print(f"distance LNS -> optimum         : {(lns_best - bound_score) / bound_score * 100:.2f} %")
+        if status == cp_model.OPTIMAL:
+            print(f"distance LNS -> optimum         : {(lns_best - bound_score) / bound_score * 100:.2f} %")
+        else:
+            print("borne partielle : trop faible pour situer l'ecart exact a l'optimum "
+                  "(gap LNS/borne non significatif)")
     if lns_best is not None and cpsat_score > 0:
         print(f"distance LNS -> solution CP-SAT : {(lns_best - cpsat_score) / cpsat_score * 100:.2f} %")
     print(f"sortie : {out_dir}")

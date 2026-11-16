@@ -1,0 +1,40 @@
+{
+  "status": "EXPLORATOIRE - jamais officiel ; methodes gelees = greedy + LNS",
+  "instance": "small_02",
+  "solver_status": "FEASIBLE",
+  "time_budget_s": 60.0,
+  "build_seconds": 0.638,
+  "solve_seconds": 60.323,
+  "workers": 8,
+  "seed": 0,
+  "optimal_proved": false,
+  "cpsat_objective_scaled": 597806.0,
+  "cpsat_score_recomputed": 0.597802198,
+  "best_bound_score": 0.118935,
+  "metrics": {
+    "teacher_presence_days": 40,
+    "teacher_idle_slots": 0,
+    "teacher_load_range": 4,
+    "supervisor_group_breaks": 3,
+    "distinct_jury_pairs": 9
+  },
+  "greedy_metrics": {
+    "teacher_presence_days": 42,
+    "teacher_idle_slots": 27,
+    "teacher_load_range": 4,
+    "supervisor_group_breaks": 7,
+    "distinct_jury_pairs": 13
+  },
+  "greedy_score": 1.0,
+  "lns_campaign_median": 0.584065934,
+  "lns_campaign_best": 0.569230769,
+  "objective_weights_scaled": {
+    "teacher_presence_days": 7143,
+    "teacher_idle_slots": 11111,
+    "teacher_load_range": 50000,
+    "supervisor_group_breaks": 14286,
+    "distinct_jury_pairs": 7692
+  },
+  "gap_lns_best_vs_bound_pct": null,
+  "gap_lns_best_vs_cpsat_pct": -4.779
+}
