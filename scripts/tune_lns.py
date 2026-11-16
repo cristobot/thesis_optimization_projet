@@ -13,7 +13,9 @@ def opt(flag, default):
 TIME_LIMIT = float(opt("--time", 20))
 override = opt("--instances", None)
 seed_override = opt("--seeds", None)
-profiles = [a for a in args if a.startswith("tuning-")] or ["tuning-03", "tuning-04", "tuning-05"]
+# P1 (16/11) : les sondes de ponderation utilisent le prefixe "probe-" ;
+# le filtre les accepte en plus des profils "tuning-" (comportement par defaut inchange).
+profiles = [a for a in args if a.startswith(("tuning-", "probe-"))] or ["tuning-03", "tuning-04", "tuning-05"]
 tuning = json.loads((ROOT / "configs" / "tuning.json").read_text(encoding="utf-8"))
 base = json.loads((ROOT / "configs" / "default.json").read_text(encoding="utf-8"))
 out_dir = ROOT / "results" / "tuning"
