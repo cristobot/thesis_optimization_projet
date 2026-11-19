@@ -10,5 +10,5 @@ numpy==2.4.6
 pandas==3.0.6
 matplotlib==3.11.2
 
-# Option — méthode exacte, seulement si le « go/no-go » CP-SAT est retenu :
-# ortools==9.x   # à ajouter AVEC version figée + entrée dans la notice de reproduction
+# Option — méthode exacte, activée pour l'expérimentation hybride :
+ortools==9.15.6755

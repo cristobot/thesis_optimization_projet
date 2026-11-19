@@ -24,11 +24,19 @@ from validator import load_json  # noqa: E402
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Exécution instrumentée d'une instance (P5)")
     parser.add_argument("--instance", type=Path, required=True, help="Chemin du JSON de l'instance")
-    parser.add_argument("--method", choices=("greedy", "lns"), default="greedy", help="Méthode de résolution")
+    parser.add_argument("--method", choices=("greedy", "lns", "lns_cpsat"), default="greedy", help="Méthode de résolution")
     parser.add_argument("--seed", type=int, default=0, help="Graine aléatoire")
     parser.add_argument("--time-limit", type=float, default=None, help="Budget mural en secondes")
     parser.add_argument("--config", type=Path, default=REPO_ROOT / "configs" / "default.json",
                         help="Fichier de configuration JSON")
+    parser.add_argument("--run-tag", type=str, default=None,
+                        help="Étiquette isolant les fichiers de cette campagne")
+    parser.add_argument("--results-root", type=str, default=None,
+                        help="Racine relative des solutions/validations (défaut: results)")
+    parser.add_argument("--runs-csv", type=Path, default=None,
+                        help="CSV de résultats dédié (défaut: results/runs.csv)")
+    parser.add_argument("--manifest-csv", type=Path, default=None,
+                        help="Manifeste dédié (défaut: results/run_manifest.csv)")
     args = parser.parse_args(argv)
 
     config = load_json(args.config)
@@ -38,6 +46,10 @@ def main(argv=None) -> int:
         seed=args.seed,
         config=config,
         time_limit_s=args.time_limit,
+        runs_csv_path=args.runs_csv,
+        manifest_csv_path=args.manifest_csv,
+        run_tag=args.run_tag,
+        results_root=args.results_root,
     )
 
     print(

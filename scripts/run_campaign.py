@@ -35,6 +35,14 @@ def main(argv=None) -> int:
                         help="Graines séparées par des virgules (ex: 0,1,2,3,4)")
     parser.add_argument("--time-limit", type=float, default=None,
                         help="Budget mural en secondes par run")
+    parser.add_argument("--run-tag", type=str, default=None,
+                        help="Étiquette isolant les fichiers de cette campagne")
+    parser.add_argument("--results-root", type=str, default=None,
+                        help="Racine relative des solutions/validations (défaut: results)")
+    parser.add_argument("--runs-csv", type=Path, default=None,
+                        help="CSV de résultats dédié (défaut: results/runs.csv)")
+    parser.add_argument("--manifest-csv", type=Path, default=None,
+                        help="Manifeste dédié (défaut: results/run_manifest.csv)")
     args = parser.parse_args(argv)
 
     config = load_json(args.config)
@@ -51,6 +59,10 @@ def main(argv=None) -> int:
         methods=methods,
         seeds=seeds,
         time_limit_s=args.time_limit,
+        runs_csv_path=args.runs_csv,
+        manifest_csv_path=args.manifest_csv,
+        run_tag=args.run_tag,
+        results_root=args.results_root,
     )
 
     valid_count = sum(1 for r in results if r["valid"] == "True")
