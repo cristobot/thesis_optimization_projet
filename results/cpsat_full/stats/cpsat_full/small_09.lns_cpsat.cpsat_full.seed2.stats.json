@@ -1,0 +1,99 @@
+{
+  "instance_id": "small_09",
+  "seed": 2,
+  "iterations": 905,
+  "max_iterations": null,
+  "accepted": 332,
+  "improved": 28,
+  "stop_reason": "timeout",
+  "elapsed_seconds": 60.024396,
+  "initial_seconds": 0.009327,
+  "initial_metrics": {
+    "teacher_presence_days": 50,
+    "teacher_idle_slots": 55,
+    "teacher_load_range": 6,
+    "supervisor_group_breaks": 22,
+    "distinct_jury_pairs": 15,
+    "teacher_session_counts": {
+      "T001": 10,
+      "T002": 8,
+      "T003": 7,
+      "T004": 8,
+      "T005": 8,
+      "T006": 6,
+      "T007": 8,
+      "T008": 8,
+      "T009": 4,
+      "T010": 8,
+      "T011": 8,
+      "T012": 5,
+      "T013": 6
+    }
+  },
+  "best_metrics_internal": {
+    "teacher_presence_days": 54,
+    "teacher_idle_slots": 1,
+    "teacher_load_range": 3,
+    "supervisor_group_breaks": 12,
+    "distinct_jury_pairs": 11,
+    "teacher_session_counts": {
+      "T001": 8,
+      "T002": 8,
+      "T003": 5,
+      "T004": 8,
+      "T005": 8,
+      "T006": 8,
+      "T007": 8,
+      "T008": 8,
+      "T009": 6,
+      "T010": 6,
+      "T011": 8,
+      "T012": 5,
+      "T013": 8
+    }
+  },
+  "best_metrics_oracle": {
+    "teacher_presence_days": 54,
+    "teacher_idle_slots": 1,
+    "teacher_load_range": 3,
+    "supervisor_group_breaks": 12,
+    "distinct_jury_pairs": 11,
+    "teacher_session_counts": {
+      "T001": 8,
+      "T002": 8,
+      "T003": 5,
+      "T004": 8,
+      "T005": 8,
+      "T006": 8,
+      "T007": 8,
+      "T008": 8,
+      "T009": 6,
+      "T010": 6,
+      "T011": 8,
+      "T012": 5,
+      "T013": 8
+    }
+  },
+  "initial_score": 1.0,
+  "best_score": 0.557333333333,
+  "temperature_final": 0.0015,
+  "operator_attempts": {
+    "destroy_repair": 374,
+    "cpsat_repair": 189,
+    "relocate": 146,
+    "room": 66,
+    "jury": 100,
+    "swap": 30
+  },
+  "operator_successes": {
+    "destroy_repair": 374,
+    "cpsat_repair": 187,
+    "relocate": 134,
+    "room": 62,
+    "jury": 100,
+    "swap": 0
+  },
+  "cpsat_calls": 189,
+  "cpsat_successes": 187,
+  "cpsat_optimal": 185
+}
