@@ -18,10 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 from src.io import load_instance  # noqa: E402
 from src.greedy import solve_greedy  # noqa: E402
-from src.local_search import (  # noqa: E402
-    solve_lns_cpsat_with_stats,
-    solve_lns_with_stats,
-)
+from src.local_search import solve_lns_with_stats  # noqa: E402
 from validator import load_json  # noqa: E402  (parseur strict, réutilisé pour configs)
 
 
@@ -37,9 +34,7 @@ def solve_with_stats(
         return solve_greedy(instance, config), {}
     if method == "lns":
         return solve_lns_with_stats(instance, seed, time_limit_s, config)
-    if method == "lns_cpsat":
-        return solve_lns_cpsat_with_stats(instance, seed, time_limit_s, config)
-    raise ValueError(f"Méthode inconnue : {method!r} (greedy | lns | lns_cpsat)")
+    raise ValueError(f"Méthode inconnue : {method!r} (greedy | lns)")
 
 
 def solve(instance: dict, method: str, seed: int, time_limit_s: float, config: dict) -> dict:
@@ -50,7 +45,7 @@ def solve(instance: dict, method: str, seed: int, time_limit_s: float, config: d
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Résolveur de plannings de soutenances v4.0")
     parser.add_argument("--instance", type=Path, required=True)
-    parser.add_argument("--method", choices=("greedy", "lns", "lns_cpsat"), default="greedy")
+    parser.add_argument("--method", choices=("greedy", "lns"), default="greedy")
     parser.add_argument("--seed", type=int, default=0, help="graine (0–4 pour les stochastiques)")
     parser.add_argument("--time-limit", type=float, default=None,
                         help="budget mural en secondes ; défaut : configs/<method>.time_limit_s")

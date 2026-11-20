@@ -25,16 +25,10 @@ CP-SAT est une option « go/no-go » séparée, pas cette méthode.
 """
 from __future__ import annotations
 
-import copy
 import math
 import random
 import time
 
-from src.cpsat import (
-    available as cpsat_available,
-    place_repaired_sessions,
-    repair_subproblem,
-)
 from src.feasibility import (
     SCHEMA_VERSION,
     State,
@@ -55,11 +49,10 @@ from src.model import FIN, PRE, build_model
 from src.objective import is_better, score
 from validator import validate_solution
 
-OPERATORS = ("destroy_repair", "cpsat_repair", "relocate", "room", "jury", "swap")
+OPERATORS = ("destroy_repair", "relocate", "room", "jury", "swap")
 
 DEFAULT_NEIGHBORHOODS = {
     "destroy_repair": 0.55,
-    "cpsat_repair": 0.0,
     "relocate": 0.15,
     "room": 0.10,
     "jury": 0.10,
@@ -278,7 +271,10 @@ def _repair_student(state, model, options, jury, student_id, rng,
     return True
 
 
-def _select_destroyed(current, model, rank, rng, config) -> list[str]:
+def _destroy_repair(current, model, options, jury, rank, rng, config) -> dict | None:
+    """Détruire un sous-ensemble d'étudiants puis réparer avec le glouton P3."""
+    candidate = current.copy()
+    candidate_jury = dict(jury)
     lns_cfg = _lns_config(config)
     fractions = _destroy_fractions(config)
     total = len(model.student_ids)
@@ -293,11 +289,11 @@ def _select_destroyed(current, model, rank, rng, config) -> list[str]:
         DEFAULT_LNS["targeted_destroy_probability"],
     )
     destroyed = []
-    if targeted and current.sessions:
-        day = rng.choice(sorted({session["day"] for session in current.sessions.values()}))
+    if targeted and candidate.sessions:
+        day = rng.choice(sorted({session["day"] for session in candidate.sessions.values()}))
         pool = sorted({
             session["student_id"]
-            for session in current.sessions.values()
+            for session in candidate.sessions.values()
             if session["day"] == day
         })
         destroyed = rng.sample(pool, min(count, len(pool)))
@@ -306,14 +302,6 @@ def _select_destroyed(current, model, rank, rng, config) -> list[str]:
         remaining = [sid for sid in model.student_ids if sid not in already]
         extra = rng.sample(remaining, min(count - len(destroyed), len(remaining)))
         destroyed.extend(extra)
-    return destroyed
-
-
-def _destroy_repair(current, model, options, jury, rank, rng, config) -> dict | None:
-    """Détruire un sous-ensemble d'étudiants puis réparer avec le glouton P3."""
-    candidate = current.copy()
-    candidate_jury = dict(jury)
-    destroyed = _select_destroyed(current, model, rank, rng, config)
 
     targeted_ids = set(destroyed)
     for session in list(candidate.sessions.values()):
@@ -335,52 +323,6 @@ def _destroy_repair(current, model, options, jury, rank, rng, config) -> dict | 
     if not candidate.is_complete():
         return None
     return {"state": candidate, "jury": candidate_jury}
-
-
-def _cpsat_repair(current, model, options, jury, rank, rng, config, deadline=None) -> dict | None:
-    """Réparer un sous-problème avec CP-SAT, sous réserve du budget restant."""
-    cpsat_cfg = config.get("cpsat", {}) or {}
-    if not cpsat_cfg.get("enabled"):
-        return None
-    if not cpsat_available():
-        raise RuntimeError("cpsat_repair demandé mais ortools n'est pas installé")
-
-    sub_limit = float(cpsat_cfg.get("sub_time_limit_s", 2.0))
-    if deadline is not None:
-        sub_limit = min(sub_limit, max(0.0, deadline - time.perf_counter()))
-    if sub_limit <= 0:
-        return None
-
-    destroyed = _select_destroyed(current, model, rank, rng, config)
-    current_sessions = dict(current.sessions)
-    candidate = current.copy()
-    targeted_ids = set(destroyed)
-    for session in list(candidate.sessions.values()):
-        if session["student_id"] in targeted_ids:
-            unplace(candidate, session)
-
-    repaired = repair_subproblem(
-        model=model,
-        fixed_state=candidate,
-        destroyed=destroyed,
-        jury=jury,
-        current_sessions=current_sessions,
-        config=config,
-        time_limit_s=sub_limit,
-        seed=rng.randrange(1_000_000),
-    )
-    if repaired is None:
-        return None
-    sessions, optimal, _bound, chosen_jury = repaired
-    try:
-        place_repaired_sessions(candidate, sessions)
-    except ValueError:
-        return None
-    if not candidate.is_complete():
-        return None
-    new_jury = dict(jury)
-    new_jury.update(chosen_jury)
-    return {"state": candidate, "jury": new_jury, "cpsat_optimal": optimal}
 
 
 def _relocate(current, model, options, jury, rng, config) -> dict | None:
@@ -519,11 +461,9 @@ def _swap(current, model, options, jury, rng, config) -> dict | None:
     return {"state": candidate, "jury": dict(jury)}
 
 
-def _apply_operator(name, current, model, options, jury, rank, rng, config, deadline=None):
+def _apply_operator(name, current, model, options, jury, rank, rng, config):
     if name == "destroy_repair":
         return _destroy_repair(current, model, options, jury, rank, rng, config)
-    if name == "cpsat_repair":
-        return _cpsat_repair(current, model, options, jury, rank, rng, config, deadline)
     if name == "relocate":
         return _relocate(current, model, options, jury, rng, config)
     if name == "room":
@@ -619,8 +559,6 @@ def solve_lns_with_stats(
     current_metrics = dict(reference)
     current_score = score(current_metrics, config, reference=reference)
     initial_score = current_score
-    cpsat_config = dict(config)
-    cpsat_config["_cpsat_reference"] = dict(reference)
 
     best_sessions = _sorted_sessions(initial_solution["sessions"])
     best_metrics = dict(current_metrics)
@@ -639,9 +577,6 @@ def solve_lns_with_stats(
     improved = 0
     operator_attempts = {name: 0 for name in OPERATORS}
     operator_successes = {name: 0 for name in OPERATORS}
-    cpsat_calls = 0
-    cpsat_successes = 0
-    cpsat_optimal = 0
     stop_reason = "iterations"
 
     while True:
@@ -663,10 +598,8 @@ def solve_lns_with_stats(
         operator = rng.choices(operator_names, weights=operator_weights, k=1)[0]
         operator_attempts[operator] += 1
         result = _apply_operator(
-            operator, current_state, model, options, jury, rank, rng, cpsat_config, deadline
+            operator, current_state, model, options, jury, rank, rng, config
         )
-        if operator == "cpsat_repair":
-            cpsat_calls += 1
         if result is None:
             temperature = _cool(
                 temperature, initial_temperature, final_temperature,
@@ -674,9 +607,6 @@ def solve_lns_with_stats(
             )
             continue
         operator_successes[operator] += 1
-        if operator == "cpsat_repair":
-            cpsat_successes += 1
-            cpsat_optimal += int(bool(result.get("cpsat_optimal")))
 
         candidate_state = result["state"]
         candidate_jury = result["jury"]
@@ -741,9 +671,6 @@ def solve_lns_with_stats(
         "temperature_final": round(temperature, 12),
         "operator_attempts": operator_attempts,
         "operator_successes": operator_successes,
-        "cpsat_calls": cpsat_calls,
-        "cpsat_successes": cpsat_successes,
-        "cpsat_optimal": cpsat_optimal,
     }
     return best_solution, stats
 
@@ -769,25 +696,3 @@ def solve_lns(
         initial_solution=initial_solution,
     )
     return solution
-
-
-def solve_lns_cpsat_with_stats(
-    instance: dict,
-    seed: int,
-    time_limit_s: float,
-    config: dict,
-    initial_solution: dict | None = None,
-) -> tuple[dict, dict]:
-    """LNS/recuit avec un opérateur CP-SAT activé dans une configuration copiée."""
-    hybrid_config = copy.deepcopy(config or {})
-    cpsat_cfg = hybrid_config.setdefault("cpsat", {})
-    cpsat_cfg["enabled"] = True
-    cpsat_cfg.setdefault("sub_time_limit_s", 2.0)
-    lns_cfg = hybrid_config.setdefault("lns", {})
-    neighborhoods = dict(lns_cfg.get("neighborhoods") or DEFAULT_NEIGHBORHOODS)
-    if neighborhoods.get("cpsat_repair", 0.0) <= 0:
-        neighborhoods["cpsat_repair"] = float(cpsat_cfg.get("neighborhood_weight", 0.25))
-    lns_cfg["neighborhoods"] = neighborhoods
-    return solve_lns_with_stats(
-        instance, seed, time_limit_s, hybrid_config, initial_solution=initial_solution
-    )
