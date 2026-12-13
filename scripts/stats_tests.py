@@ -99,7 +99,7 @@ def main() -> int:
             crit[m]["rel"][size].append(100 * (med[m] - ref[m]) / max(1, ref[m]))
 
     lines = [
-        f"Tests apparies {args.method} vs {args.reference} - {args.runs.relative_to(REPO_ROOT) if args.runs.is_relative_to(REPO_ROOT) else args.runs}",
+        f"Tests apparies {args.method} vs {args.reference} - {args.runs.relative_to(REPO_ROOT).as_posix() if args.runs.is_relative_to(REPO_ROOT) else args.runs}",
         f"Instances comparees (solution valide pour les deux methodes) : {len(pairs)}",
         f"Graines valides par instance ({args.method}) : min {min(p[2] for p in pairs.values())}, "
         f"max {max(p[2] for p in pairs.values())}",

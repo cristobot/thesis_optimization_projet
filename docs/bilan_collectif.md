@@ -25,7 +25,7 @@ Le groupe estime que chacun des cinq membres a contribué à part égale, soit 2
 Rédaction :
 
 - **Rapport** : premier brouillon et structure par HOUAGA Primel (12/11) ; résultats et analyse (sections 6 et 7) et plannings commentés par AHOUANDJINOU Jean-Marie (15 au 17/11) ; rédaction et mise en forme de la version finale (PDF) par SANYA Fèmi.
-- **Support de restitution** : brouillon puis version finale (`slides/soutenance.pdf`) par HOUAGA Primel.
+- **Support de restitution** : brouillon puis version finale (`livrables/4_Support_de_restitution.pdf`) par HOUAGA Primel.
 
 Les commits de chaque membre sont visibles sur GitHub (`cristobot/thesis_optimization_projet`), sur
 les branches `Jean-Marie`, `Marlène`, `Jaurès`, `Femi`, `Primel` et `main`. Le nombre de commits ne
@@ -71,6 +71,7 @@ restent ceux du groupe.
 | SciPy | 1.17.1 | Tests des signes et de Wilcoxon |
 | Google OR-Tools (CP-SAT) | 9.15.6755 | Explorations CP-SAT et hybride uniquement |
 | Git et GitHub | — | Gestion de versions et intégration |
+| PyMuPDF | 1.26.4 | Production des PDF des livrables 3 et 5, numérotation des slides |
 
 Le validateur fourni n'utilise que la bibliothèque standard. Le glouton et la LNS n'utilisent aucun
 solveur externe : ce sont nos implémentations.

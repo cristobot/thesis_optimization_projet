@@ -10,8 +10,18 @@ Le programme compose les jurys et planifie les pré-soutenances (en ligne) et le
 - **LNS pilotée par recuit simulé** (méthode d'optimisation) : `src/local_search.py`, guidée par le
   score pondéré normalisé de `src/objective.py`.
 
-Le rapport est dans `rapport/Projet de planning de soutenances.pdf` et le support de restitution dans
-`slides/soutenance.pdf`.
+Les livrables en PDF sont dans `livrables/` :
+
+| Livrable | Fichier |
+|---|---|
+| 1. Code et notice | ce dépôt et ce `README.md` |
+| 2. Rapport | `livrables/2_Rapport.pdf` |
+| 3. Résultats reproductibles | `livrables/3_Resultats_reproductibles.pdf` (guide des fichiers de `results/`, synthèse, les 180 exécutions) |
+| 4. Support de restitution | `livrables/4_Support_de_restitution.pdf` |
+| 5. Bilan collectif | `livrables/5_Bilan_collectif.pdf` (source : `docs/bilan_collectif.md`) |
+
+Les PDF 3 et 5 se régénèrent à partir des fichiers du dépôt avec `python scripts/build_livrables_pdf.py`
+(Chrome ou Edge et PyMuPDF requis).
 
 ## Version de référence
 
@@ -152,8 +162,8 @@ configs/      final.json (gelée), default.json, tuning.json
 tests/        tests unitaires, dont la comparaison avec l'oracle
 results/      runs.csv, run_manifest.csv, solutions/, validations/, logs/, figures/, environment/
 docs/         modèle, matrice des contraintes, protocole, visualisation, journal des décisions, bilan collectif
-rapport/      rapport PDF, plannings commentés, figures, bibliographie
-slides/       support de restitution
+livrables/    les PDF des livrables 2 à 5
+rapport/      plannings commentés, figures, bibliographie
 data/         les 30 instances et manifest.json (fournis)
 ```
 

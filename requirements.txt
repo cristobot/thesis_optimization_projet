@@ -15,3 +15,6 @@ scipy==1.17.1
 
 # Option — méthode exacte, activée pour l'expérimentation hybride :
 ortools==9.15.6755
+
+# Production des PDF des livrables 3 et 5 (scripts/build_livrables_pdf.py)
+pymupdf==1.26.4

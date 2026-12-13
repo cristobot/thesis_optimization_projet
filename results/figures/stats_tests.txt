@@ -1,4 +1,4 @@
-Tests apparies lns vs greedy - results\runs.csv
+Tests apparies lns vs greedy - results/runs.csv
 Instances comparees (solution valide pour les deux methodes) : 30
 Graines valides par instance (lns) : min 5, max 5
 Ecart = Score(mediane des graines) - Score(glouton) ; negatif = amelioration.
