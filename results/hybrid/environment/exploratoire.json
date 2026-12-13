@@ -1,0 +1,27 @@
+{
+  "hostname": "FysnA",
+  "os": "Windows-11-10.0.26300-SP0",
+  "cpu": "Intel64 Family 6 Model 142 Stepping 12, GenuineIntel",
+  "logical_cores": 8,
+  "physical_cores": 4,
+  "ram_gb": 16.0,
+  "python": "3.13.3",
+  "packages": {
+    "numpy": "2.5.4",
+    "scipy": "1.17.1",
+    "pandas": "3.0.6",
+    "matplotlib": "3.11.2",
+    "ortools": "9.15.6755"
+  },
+  "thread_env": {
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "NUMEXPR_NUM_THREADS": null,
+    "PYTHONHASHSEED": "0"
+  },
+  "git_commit": "c701e568447bd32a2183601e05d55ca09a1c6f28",
+  "repo_root": "C:\\Femi\\Outils de résolution de problèmes d'optimisation\\Projet_jurys_etudiants\\thesis_optimization_projet",
+  "captured_by": "scripts/capture_env.py",
+  "captured_at": "2026-11-18T14:29:23+00:00"
+}

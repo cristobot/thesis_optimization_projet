@@ -46,8 +46,9 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Versions figées (`requirements.lock.txt`) : numpy 2.4.6, scipy 1.17.1, pandas 3.0.6, matplotlib 3.11.2.
-Les explorations CP-SAT demandent en plus `ortools==9.15.6755` ; le glouton et la LNS n'en ont pas besoin.
+Versions figées : numpy 2.4.6, scipy 1.17.1, pandas 3.0.6, matplotlib 3.11.2, ortools 9.15.6755.
+OR-Tools ne sert qu'aux explorations CP-SAT ; le glouton et la LNS n'en ont pas besoin. La campagne
+officielle a été lancée sans OR-Tools installé.
 
 ## 1. Vérifier l'installation
 
@@ -101,8 +102,10 @@ python scripts/stats_tests.py
 - `validate_all.py` repasse chaque solution au validateur et compare ses métriques aux nôtres.
   Sortie attendue : `Anomalies / divergences détectées : 0`.
 - `analyze.py` produit `results/figures/summary_table.md` et les figures.
-- `stats_tests.py` fait le test des signes et le test de Wilcoxon exact, unilatéraux, apparié par
-  instance, sur le score médian des cinq graines (section V du rapport).
+- `stats_tests.py` fait le test des signes et le test de Wilcoxon exact, unilatéraux, appariés par
+  instance, sur le score de la médiane des cinq graines (sections V et VI du rapport). Il donne aussi,
+  critère par critère, le nombre d'instances améliorées, égales ou dégradées. Sortie :
+  `results/figures/stats_tests.txt` (p ≈ 9,3 × 10⁻¹⁰ sur les 30 instances, ≈ 0,001 par taille).
 
 ## 5. Visualiser un planning
 
@@ -121,11 +124,22 @@ En cas de divergence avec le visualiseur, `validator.py` fait foi.
 Ces études ont servi à décider ; elles ne remplacent pas `campaign-v1` (section VII.3 du rapport,
 index dans `docs/carte_explorations.md`, décisions datées dans `docs/journal_decisions.md`).
 
-| Étude | Où |
-|---|---|
-| Réglage de la LNS (profils 03 à 07) | `scripts/tune_lns.py`, `configs/tuning.json` |
-| CP-SAT seul, 60 s sur 30 instances | `scripts/cpsat_bound.py`, `results/cpsat/` |
-| CP-SAT seul, 600 s sur `small_01` | `python scripts/cpsat_bound.py --instance small_01 --time 600` |
+Les campagnes de sensibilité et d'hybride ont tourné sur la même machine que la campagne officielle
+(Kaminari-Jan, colonne `machine` de leurs manifestes).
+
+| Étude (rapport) | Commandes | Configs et résultats |
+|---|---|---|
+| Réglage de la LNS, profils 03 à 07 (VII.2) | `python scripts/tune_lns.py tuning-03 tuning-04 tuning-05 tuning-06 tuning-07 --time 60 --instances small_01,medium_01,large_01 --seeds 100,101,102` | `configs/tuning.json` (paramètres et résumés), `results/tuning/` (essais bruts, graines 100 à 102) |
+| Poids w5 = 0,15 et 0,20, front de Pareto f2–f5 (VII.3) | `python scripts/tune_lns.py probe-w15 probe-w20 --time 60` (de même pour `probe-pareto-a`, `-b`, `-c`) | `configs/tuning.json` (paramètres et résumés) |
+| Sensibilité aux poids w1, w2 (VII.3) | `python scripts/run_sensitivity.py --phase screen` (20 s) puis `--phase validate` (60 s) ; `python scripts/analyze_sensitivity.py` | `configs/sensitivity/`, `results/sensitivity/` (synthèse : `analyse_sensibilite.md`) |
+| CP-SAT seul, 60 s sur 30 instances (VII.3) | `lancer_campagne.ps1` (appelle `scripts/cpsat_bound.py --time 60`) | `results/cpsat/` |
+| CP-SAT seul, 600 s sur `small_01` (VII.3) | `python scripts/cpsat_bound.py --instance small_01 --time 600` | non conservé : la sortie a été écrasée par la campagne à 60 s ; la solution (32, 0, 2, 0, 7) est consignée dans `docs/journal_decisions.md` |
+| Hybride LNS + CP-SAT, phases préliminaires | `python scripts/run_hybrid.py --phase gono` (puis `screen`, `validate`) ; `python scripts/analyze_hybrid.py` | `configs/hybrid.json`, `results/hybrid/` |
+| Hybride LNS + CP-SAT, campagne complète, tableau 6 (VII.3) | `python scripts/run_cpsat_campaign.py` ; `python scripts/compare_hybrid.py` | `configs/cpsat_campaign.json`, `results/cpsat_full/` |
+
+L'opérateur `cpsat_repair` (`src/cpsat.py`, `src/local_search.py`) a un poids nul dans `configs/final.json` :
+il ne s'active que dans les configurations hybrides. Avec la configuration gelée, la LNS produit
+exactement les mêmes solutions qu'au tag `campaign-v1` (vérifié à graine et nombre d'itérations fixés).
 
 ## Organisation du dépôt
 

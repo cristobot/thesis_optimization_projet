@@ -4,13 +4,16 @@ Responsabilités :
 - chronométrer CONSTRUIRE / RECHERCHER / TOTAL / première solution valide
   (le budget 60 s commence APRÈS le chargement des données) ;
 - appeler src.solve, exporter, puis VALIDER avec validator.validate_solution ;
-- écrire results/runs.csv (en-tête exact de templates/resultats.csv) :
+- écrire un runs.csv (par défaut results/runs.csv, en-tête exact de
+  templates/resultats.csv) :
       instance_id,method,seed,build_seconds,search_seconds,total_seconds,
       first_feasible_seconds,stop_status,valid,teacher_presence_days,
       teacher_idle_slots,teacher_load_range,supervisor_group_breaks,
       distinct_jury_pairs,solution_file,validation_file
-- écrire results/run_manifest.csv : run_id, machine, git_commit, config_hash,
-  timestamp, commande ;
+- écrire un manifeste (par défaut results/run_manifest.csv) : run_id, machine,
+  git_commit, config_hash, timestamp, commande ;
+- les campagnes exploratoires peuvent fournir run_tag, results_root et des
+  chemins de CSV dédiés sans écraser la campagne officielle ;
 - stop_status : ok / timeout / error / invalid / no_solution ;
 - NE JAMAIS supprimer un échec du CSV ; reprise possible (idempotence).
 """
@@ -105,14 +108,22 @@ def run_one(
     runs_csv_path: Path | None = None,
     manifest_csv_path: Path | None = None,
     command_str: str | None = None,
+    run_tag: str | None = None,
+    results_root: str | None = None,
 ) -> dict:
     """Exécuter un run complet, instrumenté, et consigner son résultat.
 
     Le budget de temps (time_limit_s) commence APRÈS le chargement des données.
+    ``run_tag`` et ``results_root`` permettent d'isoler les campagnes
+    exploratoires ; sans eux, les chemins officiels restent inchangés.
     """
     if config is None:
         from validator import load_json
         config = load_json(REPO_ROOT / "configs" / "default.json")
+
+    run_tag = run_tag or config.get("run_tag")
+    results_root = results_root or config.get("results_root") or "results"
+    root_rel = Path(results_root).as_posix().strip("/")
 
     inst_path = Path(instance_path)
     if not inst_path.is_absolute():
@@ -130,9 +141,21 @@ def run_one(
     if time_limit_s is None:
         time_limit_s = float(config.get("time_limit_s", 60.0))
 
-    run_id = f"{instance_id}_{method}_seed{seed}"
-    sol_rel_path = f"results/solutions/{method}/{instance_id}.{method}.seed{seed}.json"
-    val_rel_path = f"results/validations/{instance_id}.{method}.seed{seed}.validation.json"
+    tag_suffix = f".{run_tag}" if run_tag else ""
+    tag_dir = f"{run_tag}/" if run_tag else ""
+    run_id = f"{instance_id}_{method}_{run_tag}_seed{seed}" if run_tag else f"{instance_id}_{method}_seed{seed}"
+    sol_rel_path = (
+        f"{root_rel}/solutions/{method}/{tag_dir}"
+        f"{instance_id}.{method}{tag_suffix}.seed{seed}.json"
+    )
+    val_rel_path = (
+        f"{root_rel}/validations/{tag_dir}"
+        f"{instance_id}.{method}{tag_suffix}.seed{seed}.validation.json"
+    )
+    stats_rel_path = (
+        f"{root_rel}/stats/{tag_dir}"
+        f"{instance_id}.{method}{tag_suffix}.seed{seed}.stats.json"
+    )
     sol_full_path = REPO_ROOT / sol_rel_path
     val_full_path = REPO_ROOT / val_rel_path
 
@@ -173,7 +196,7 @@ def run_one(
     if method == "greedy":
         build_seconds = total_seconds
         search_seconds = 0.0
-    elif method == "lns":
+    elif method in ("lns", "lns_cpsat"):
         # LNS : construction = solution initiale (glouton) jusqu'à sa
         # validation ; recherche = le reste du budget. Si les statistiques
         # sont absentes (ancienne version de local_search), on retombe sur
@@ -184,6 +207,11 @@ def run_one(
             search_seconds = max(0.0, total_seconds - build_seconds)
         else:
             search_seconds = total_seconds
+
+    if stats:
+        stats_full_path = REPO_ROOT / stats_rel_path
+        stats_full_path.parent.mkdir(parents=True, exist_ok=True)
+        save_json(stats, stats_full_path)
 
     # Validation si une solution a été produite
     val_full_path.parent.mkdir(parents=True, exist_ok=True)
@@ -197,7 +225,7 @@ def run_one(
             # Première solution valide : à la fin de la construction pour le
             # glouton ; dès la solution initiale pour la LNS (elle est
             # validée avant toute itération).
-            first_feasible_seconds = build_seconds if method == "lns" else total_seconds
+            first_feasible_seconds = build_seconds if method in ("lns", "lns_cpsat") else total_seconds
             sol_full_path.parent.mkdir(parents=True, exist_ok=True)
             save_json(solution, sol_full_path)
         else:
@@ -240,7 +268,10 @@ def run_one(
         writer.writerow(row)
 
     # Écriture dans run_manifest.csv
-    cmd = command_str or f"run_one.py --instance {inst_path.name} --method {method} --seed {seed}"
+    cmd = command_str or (
+        f"run_one.py --instance {inst_path.name} --method {method} --seed {seed}"
+        + (f" --run-tag {run_tag}" if run_tag else "")
+    )
     manifest_row = {
         "run_id": run_id,
         "machine": (config or {}).get("campaign_host") or socket.gethostname(),
@@ -263,8 +294,13 @@ def run_campaign(
     time_limit_s: float | None = None,
     runs_csv_path: Path | None = None,
     manifest_csv_path: Path | None = None,
+    run_tag: str | None = None,
+    results_root: str | None = None,
+    instance_paths: list[Path] | None = None,
 ) -> list[dict]:
     """Boucler instances × méthodes × graines avec reprise idempotente."""
+    run_tag = run_tag or config.get("run_tag")
+    results_root = results_root or config.get("results_root") or "results"
     runs_csv = runs_csv_path or RUNS_CSV_PATH
     manifest_csv = manifest_csv_path or MANIFEST_CSV_PATH
 
@@ -278,24 +314,26 @@ def run_campaign(
 
     # Trouver les instances
     data_dir = REPO_ROOT / "data"
-    manifest_path = data_dir / "manifest.json"
-    instance_paths: list[Path] = []
-    if manifest_path.exists():
-        with open(manifest_path, "r", encoding="utf-8") as f:
-            mdata = json.load(f)
-            # Manifeste v4 : clé "file" contenant "data/<nom>.json".
-            # On la gère en plus de "filename" pour ne pas dépendre de la
-            # coïncidence instance_id == nom de fichier.
-            for entry in mdata.get("instances", []):
-                fname = entry.get("filename")
-                if not fname:
-                    raw = entry.get("file")
-                    fname = Path(raw).name if raw else f"{entry['instance_id']}.json"
-                ipath = data_dir / fname
-                if ipath.exists():
-                    instance_paths.append(ipath)
-    if not instance_paths:
-        instance_paths = sorted(data_dir.glob("*.json"))
+    selected_paths = list(instance_paths) if instance_paths is not None else []
+    if not selected_paths:
+        manifest_path = data_dir / "manifest.json"
+        if manifest_path.exists():
+            with open(manifest_path, "r", encoding="utf-8") as f:
+                mdata = json.load(f)
+                # Manifeste v4 : clé "file" contenant "data/<nom>.json".
+                # On la gère en plus de "filename" pour ne pas dépendre de la
+                # coïncidence instance_id == nom de fichier.
+                for entry in mdata.get("instances", []):
+                    fname = entry.get("filename")
+                    if not fname:
+                        raw = entry.get("file")
+                        fname = Path(raw).name if raw else f"{entry['instance_id']}.json"
+                    ipath = data_dir / fname
+                    if ipath.exists():
+                        selected_paths.append(ipath)
+        if not selected_paths:
+            selected_paths = sorted(data_dir.glob("*.json"))
+    instance_paths = selected_paths
 
     results = []
     for ipath in instance_paths:
@@ -316,7 +354,10 @@ def run_campaign(
                     continue
 
                 print(f"[RUN] instance={iid} method={method} seed={s} (budget={budget}s)")
-                cmd_str = f"run_campaign --instance {ipath.name} --method {method} --seed {s}"
+                cmd_str = (
+                    f"run_campaign --instance {ipath.name} --method {method} --seed {s}"
+                    + (f" --run-tag {run_tag}" if run_tag else "")
+                )
                 row = run_one(
                     instance_path=ipath,
                     method=method,
@@ -326,6 +367,8 @@ def run_campaign(
                     runs_csv_path=runs_csv,
                     manifest_csv_path=manifest_csv,
                     command_str=cmd_str,
+                    run_tag=run_tag,
+                    results_root=results_root,
                 )
                 results.append(row)
 

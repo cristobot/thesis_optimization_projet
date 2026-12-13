@@ -1,0 +1,19 @@
+Tests apparies lns vs greedy - results\runs.csv
+Instances comparees (solution valide pour les deux methodes) : 30
+Graines valides par instance (lns) : min 5, max 5
+Ecart = Score(mediane des graines) - Score(glouton) ; negatif = amelioration.
+Tests unilateraux : signes (binomial) et Wilcoxon exact des rangs signes.
+
+Taille     n  mieux  egal  pire  gain med. %    p signes  p Wilcoxon
+small     10     10     0     0        -46.5    0.000977    0.000977
+medium    10     10     0     0        -39.0    0.000977    0.000977
+large     10     10     0     0        -30.4    0.000977    0.000977
+toutes    30     30     0     0        -38.4    9.31e-10    9.31e-10
+
+Critere par critere (nombre d'instances ; variation mediane en % par taille) :
+Critere                     mieux  egal  pire    small   medium    large   toutes
+teacher_presence_days          29     1     0    -15.2    -10.7     -6.3     -9.5
+teacher_idle_slots             30     0     0   -100.0    -91.5    -82.5    -91.1
+teacher_load_range             19    10     1    -10.0    -15.5     -8.4    -11.8
+supervisor_group_breaks        30     0     0    -61.8    -48.6    -36.3    -47.0
+distinct_jury_pairs            11     2    17    -19.8     13.7     28.0     11.9

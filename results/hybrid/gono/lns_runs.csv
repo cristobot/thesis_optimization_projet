@@ -1,0 +1,4 @@
+instance_id,method,seed,build_seconds,search_seconds,total_seconds,first_feasible_seconds,stop_status,valid,teacher_presence_days,teacher_idle_slots,teacher_load_range,supervisor_group_breaks,distinct_jury_pairs,solution_file,validation_file
+small_01,lns,0,0.0272,9.9765,10.0037,0.0272,ok,True,42,0,2,3,11,results/hybrid/gono/solutions/lns/lns/small_01.lns.lns.seed0.json,results/hybrid/gono/validations/lns/small_01.lns.lns.seed0.validation.json
+small_01,lns,1,0.0322,9.9758,10.0079,0.0322,ok,True,37,1,2,3,10,results/hybrid/gono/solutions/lns/lns/small_01.lns.lns.seed1.json,results/hybrid/gono/validations/lns/small_01.lns.lns.seed1.validation.json
+small_01,lns,2,0.0307,9.9821,10.0128,0.0307,ok,True,41,0,2,3,11,results/hybrid/gono/solutions/lns/lns/small_01.lns.lns.seed2.json,results/hybrid/gono/validations/lns/small_01.lns.lns.seed2.validation.json

@@ -1,0 +1,16 @@
+run_id,machine,git_commit,config_hash,timestamp,command
+small_01_lns_weights_equal_seed0,Kaminari-Jan,c701e568447bd32a2183601e05d55ca09a1c6f28,f4a7ed3baeda,2026-11-18T14:05:24.020032+00:00,run_campaign --instance small_01.json --method lns --seed 0 --run-tag weights_equal
+small_01_lns_weights_equal_seed1,Kaminari-Jan,c701e568447bd32a2183601e05d55ca09a1c6f28,f4a7ed3baeda,2026-11-18T14:05:44.096216+00:00,run_campaign --instance small_01.json --method lns --seed 1 --run-tag weights_equal
+small_01_lns_weights_equal_seed2,Kaminari-Jan,c701e568447bd32a2183601e05d55ca09a1c6f28,f4a7ed3baeda,2026-11-18T14:06:04.183996+00:00,run_campaign --instance small_01.json --method lns --seed 2 --run-tag weights_equal
+small_01_lns_weights_equal_seed3,Kaminari-Jan,c701e568447bd32a2183601e05d55ca09a1c6f28,f4a7ed3baeda,2026-11-18T14:06:24.390992+00:00,run_campaign --instance small_01.json --method lns --seed 3 --run-tag weights_equal
+small_01_lns_weights_equal_seed4,Kaminari-Jan,c701e568447bd32a2183601e05d55ca09a1c6f28,f4a7ed3baeda,2026-11-18T14:06:44.545986+00:00,run_campaign --instance small_01.json --method lns --seed 4 --run-tag weights_equal
+medium_01_lns_weights_equal_seed0,Kaminari-Jan,c701e568447bd32a2183601e05d55ca09a1c6f28,f4a7ed3baeda,2026-11-18T14:07:04.657925+00:00,run_campaign --instance medium_01.json --method lns --seed 0 --run-tag weights_equal
+medium_01_lns_weights_equal_seed1,Kaminari-Jan,c701e568447bd32a2183601e05d55ca09a1c6f28,f4a7ed3baeda,2026-11-18T14:07:24.794050+00:00,run_campaign --instance medium_01.json --method lns --seed 1 --run-tag weights_equal
+medium_01_lns_weights_equal_seed2,Kaminari-Jan,c701e568447bd32a2183601e05d55ca09a1c6f28,f4a7ed3baeda,2026-11-18T14:07:45.066575+00:00,run_campaign --instance medium_01.json --method lns --seed 2 --run-tag weights_equal
+medium_01_lns_weights_equal_seed3,Kaminari-Jan,c701e568447bd32a2183601e05d55ca09a1c6f28,f4a7ed3baeda,2026-11-18T14:08:05.280130+00:00,run_campaign --instance medium_01.json --method lns --seed 3 --run-tag weights_equal
+medium_01_lns_weights_equal_seed4,Kaminari-Jan,c701e568447bd32a2183601e05d55ca09a1c6f28,f4a7ed3baeda,2026-11-18T14:08:25.382447+00:00,run_campaign --instance medium_01.json --method lns --seed 4 --run-tag weights_equal
+large_01_lns_weights_equal_seed0,Kaminari-Jan,c701e568447bd32a2183601e05d55ca09a1c6f28,f4a7ed3baeda,2026-11-18T14:08:45.593647+00:00,run_campaign --instance large_01.json --method lns --seed 0 --run-tag weights_equal
+large_01_lns_weights_equal_seed1,Kaminari-Jan,c701e568447bd32a2183601e05d55ca09a1c6f28,f4a7ed3baeda,2026-11-18T14:09:05.757520+00:00,run_campaign --instance large_01.json --method lns --seed 1 --run-tag weights_equal
+large_01_lns_weights_equal_seed2,Kaminari-Jan,c701e568447bd32a2183601e05d55ca09a1c6f28,f4a7ed3baeda,2026-11-18T14:09:25.904358+00:00,run_campaign --instance large_01.json --method lns --seed 2 --run-tag weights_equal
+large_01_lns_weights_equal_seed3,Kaminari-Jan,c701e568447bd32a2183601e05d55ca09a1c6f28,f4a7ed3baeda,2026-11-18T14:09:46.109610+00:00,run_campaign --instance large_01.json --method lns --seed 3 --run-tag weights_equal
+large_01_lns_weights_equal_seed4,Kaminari-Jan,c701e568447bd32a2183601e05d55ca09a1c6f28,f4a7ed3baeda,2026-11-18T14:10:06.384033+00:00,run_campaign --instance large_01.json --method lns --seed 4 --run-tag weights_equal

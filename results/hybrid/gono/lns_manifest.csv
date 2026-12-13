@@ -1,0 +1,4 @@
+run_id,machine,git_commit,config_hash,timestamp,command
+small_01_lns_lns_seed0,Kaminari-Jan,c701e568447bd32a2183601e05d55ca09a1c6f28,585b19068cba,2026-11-18T22:21:36.019544+00:00,run_campaign --instance small_01.json --method lns --seed 0 --run-tag lns
+small_01_lns_lns_seed1,Kaminari-Jan,c701e568447bd32a2183601e05d55ca09a1c6f28,585b19068cba,2026-11-18T22:21:46.210762+00:00,run_campaign --instance small_01.json --method lns --seed 1 --run-tag lns
+small_01_lns_lns_seed2,Kaminari-Jan,c701e568447bd32a2183601e05d55ca09a1c6f28,585b19068cba,2026-11-18T22:21:56.463898+00:00,run_campaign --instance small_01.json --method lns --seed 2 --run-tag lns

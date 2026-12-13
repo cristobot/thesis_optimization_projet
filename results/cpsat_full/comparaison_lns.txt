@@ -1,0 +1,10 @@
+LNS seule contre LNS + CP-SAT (mediane des graines par instance)
+Instances comparees : 30 ; executions hybrides valides : 150
+Gains en % sur le glouton (negatif = mieux) ; colonnes fk : variation de l'hybride vs LNS en %
+
+Taille     n     LNS  Hybride       f1       f2       f3       f4       f5
+small     10   -46.5    -39.8    +14.4     +0.0     +0.0    +18.3    -17.0
+medium    10   -39.0    -13.6    +20.9   +644.4    +18.3    +85.7    -18.6
+large     10   -30.4     -4.7     +8.5   +374.2     +9.2    +54.5    -20.9
+
+Hybride moins bon que la LNS (score median) sur 30 / 30 instances

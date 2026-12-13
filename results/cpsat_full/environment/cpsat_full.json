@@ -1,0 +1,29 @@
+{
+  "hostname": "Kaminari-Jan",
+  "os": "Windows-10-10.0.26300-SP0",
+  "cpu": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
+  "logical_cores": 12,
+  "physical_cores": 10,
+  "ram_gb": 16.0,
+  "python": "3.11.8",
+  "packages": {
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "pandas": "3.0.6",
+    "matplotlib": "3.11.2",
+    "ortools": "9.15.6755"
+  },
+  "thread_env": {
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "NUMEXPR_NUM_THREADS": "1",
+    "PYTHONHASHSEED": "0"
+  },
+  "git_commit": "3542dc0aed6cc75b3e13c2fd9e1d13bf56c28e2f",
+  "repo_root": "C:\\Users\\Dell\\Downloads\\L3\\Techniques de résolution de problèmes d'optimisation\\Projet_jurys_etudiants\\Projet_jurys_etudiants\\thesis_optimization_projet",
+  "captured_by": "scripts/capture_env.py",
+  "captured_at": "2026-11-19T01:19:09+00:00",
+  "campaign": "cpsat_full",
+  "config": "C:\\Users\\Dell\\Downloads\\L3\\Techniques de résolution de problèmes d'optimisation\\Projet_jurys_etudiants\\Projet_jurys_etudiants\\thesis_optimization_projet\\configs\\cpsat_campaign.json"
+}
