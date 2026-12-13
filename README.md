@@ -149,7 +149,7 @@ scripts/      exécution, campagne, revalidation, analyse, conversion pour le vi
 configs/      final.json (gelée), default.json, tuning.json
 tests/        tests unitaires, dont la comparaison avec l'oracle
 results/      runs.csv, run_manifest.csv, solutions/, validations/, logs/, figures/, environment/
-docs/         modèle, matrice des contraintes, protocole, visualisation, journal des décisions
+docs/         modèle, matrice des contraintes, protocole, visualisation, journal des décisions, bilan collectif
 rapport/      rapport PDF, plannings commentés, figures, bibliographie
 slides/       support de restitution
 data/         les 30 instances et manifest.json (fournis)
