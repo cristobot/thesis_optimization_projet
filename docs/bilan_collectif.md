@@ -22,7 +22,10 @@ avant la campagne officielle (tag `campaign-v1`, commit `17bdad9`, 14/11/2026).
 
 Le groupe estime que chacun des cinq membres a contribué à part égale, soit 20 % du travail.
 
-Rédaction du rapport et du support de restitution : *à compléter par le groupe*.
+Rédaction :
+
+- **Rapport** : premier brouillon et structure par HOUAGA Primel (12/11) ; résultats et analyse (sections 6 et 7) et plannings commentés par AHOUANDJINOU Jean-Marie (15 au 17/11) ; rédaction et mise en forme de la version finale (PDF) par SANYA Fèmi.
+- **Support de restitution** : brouillon puis version finale (`slides/soutenance.pdf`) par HOUAGA Primel.
 
 Les commits de chaque membre sont visibles sur GitHub (`cristobot/thesis_optimization_projet`), sur
 les branches `Jean-Marie`, `Marlène`, `Jaurès`, `Femi`, `Primel` et `main`. Le nombre de commits ne

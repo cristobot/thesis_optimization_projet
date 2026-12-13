@@ -91,6 +91,8 @@ La campagne reprend là où elle s'est arrêtée : les exécutions déjà prése
 sont pas relancées. Pour repartir de zéro, déplacer d'abord `results/runs.csv` et `results/run_manifest.csv`.
 Ne lancer aucun autre calcul lourd pendant la campagne, car les temps sont des temps muraux.
 
+**Journal d'exécution.** `results/run_manifest.csv` sert de journal de la campagne : une ligne par exécution avec son identifiant, la machine, le commit, l'empreinte de la configuration, l'horodatage et la commande exacte. Les 180 lignes de la campagne officielle portent le commit `17bdad9` et l'empreinte `585b19068cba`.
+
 ## 4. Revalider, analyser, tester
 
 ```sh
